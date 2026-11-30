@@ -3,8 +3,9 @@ import "server-only";
 import { and, count, desc, eq, inArray, ne, or } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { events, listings, negotiations, proposals, trades } from "@/db/schema";
-import { isValidCardCode, normalizeCardCode } from "@/lib/collections";
+import { collections, events, listings, negotiations, proposals, trades } from "@/db/schema";
+import { collectionTradeWindow, isValidCardCode, normalizeCardCode } from "@/lib/collections";
+import { closedWindowMessage, tradeWindowState } from "@/lib/trade-window";
 
 import { applyTradeToAlbum } from "./album";
 import { TradeError } from "./errors";
@@ -270,12 +271,19 @@ export async function withdrawFromNegotiation(userId: string, negotiationId: str
 
 /**
  * Closes the deal atomically (see docs/architecture.md §6) and returns the
- * new trade id.
+ * new trade id. Only inside the collection's trade window, if it has one;
+ * `now` is for tests.
  */
-export async function acceptOffer(userId: string, negotiationId: string) {
+export async function acceptOffer(userId: string, negotiationId: string, now = new Date()) {
   return getDb().transaction(async (tx) => {
     const { neg, listing, party } = await lockNegotiation(tx, userId, negotiationId);
     if (neg.turn !== party) throw new TradeError("Ahora no te toca responder.");
+    const [collection] = await tx
+      .select({ slug: collections.slug })
+      .from(collections)
+      .where(eq(collections.id, listing.collectionId));
+    const window = tradeWindowState(collectionTradeWindow(collection.slug), now);
+    if (window.enabled && !window.open) throw new TradeError(closedWindowMessage(window));
     const current = await currentProposal(tx, neg.id);
 
     const [trade] = await tx

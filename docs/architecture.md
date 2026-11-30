@@ -116,6 +116,7 @@ Notes:
 BEGIN
   SELECT negotiation … FOR UPDATE      -- status = open and it is the accepter's turn
   SELECT listing … FOR UPDATE          -- status = active
+  check the collection's trade window  -- src/lib/trade-window.ts; refused if closed
   INSERT trade (owner_id, offerer_id, owner_card, offerer_cards)
   FOR EACH side, in user_id order (only if they have an album):
      SELECT album_entries … FOR UPDATE

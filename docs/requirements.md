@@ -50,6 +50,8 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 
 ## 5. Accepting a deal
 
+- **Trade window (optional, per collection):** a collection may only allow accepting at certain times of the week, set in code (`tradeWindow` in `src/lib/collections.ts`, weekly slots in a time zone). Publishing, offering, countering, rejecting and withdrawing stay open all the time; only accepting waits. *Rumbo a Egghead* opens from Saturday 00:00 to Sunday 23:59, Madrid time. The board and *Mis tratos* say whether the window is open and when it opens or closes; outside it, *Aceptar* is disabled with the reason, and the server refuses it anyway.
+
 - Before accepting, an **explicit warning** is shown (UI copy, in Spanish):
   > **ESTA ACCIÓN NO SE PUEDE DESHACER.** Al aceptar se revelará públicamente quiénes participan en el intercambio.
   >

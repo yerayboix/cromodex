@@ -28,6 +28,9 @@ if (!/@(127\.0\.0\.1|localhost):/.test(url)) {
   throw new Error("Refusing to run against a non-local database");
 }
 
+// A Saturday noon in Madrid: inside the weekend trade window.
+const OPEN = new Date("2026-12-05T11:00:00Z");
+
 const slug = "rumbo-a-egghead";
 let failures = 0;
 
@@ -131,7 +134,7 @@ async function main() {
   // Ana gives her 120; Marcos gives 7 and 45.
   const l1 = await publish(ana, "120");
   const n1 = await offer(l1.id, marcos, ["7", "45"]);
-  const t1 = await acceptOffer(ana, n1.id);
+  const t1 = await acceptOffer(ana, n1.id, OPEN);
   const anaAfter = await getAlbum(ana, col.id);
   const marcosAfter = await getAlbum(marcos, col.id);
   ok("the owner loses one copy of the card given", anaAfter["120"] === 2, `120 → ${anaAfter["120"]}`);
@@ -158,7 +161,7 @@ async function main() {
   // Laura has no album: her trade leaves it empty, Ana's still changes.
   const l2 = await publish(laura, "130");
   const n2 = await offer(l2.id, ana, ["7"]);
-  const t2 = await acceptOffer(laura, n2.id);
+  const t2 = await acceptOffer(laura, n2.id, OPEN);
   ok("a member without an album is left alone", Object.keys(await getAlbum(laura, col.id)).length === 0);
   ok("nothing is recorded for them", (await getAlbumTradeChanges(t2, laura)) === null);
   const ana2 = await getAlbum(ana, col.id);

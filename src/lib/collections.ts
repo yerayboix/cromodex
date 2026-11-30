@@ -3,6 +3,8 @@
  * Pure module: safe to import from client and server code alike.
  */
 
+import type { TradeWindow } from "./trade-window";
+
 function range(prefix: string, from: number, to: number): string[] {
   return Array.from({ length: to - from + 1 }, (_, i) => `${prefix}${from + i}`);
 }
@@ -46,6 +48,11 @@ type CollectionConfig = {
   specialLook?: CardLook;
   /** Look of chrome cards. Default "silver". */
   chromeLook?: CardLook;
+  /**
+   * When trades can be accepted. Without it, any time. Everything else
+   * (publishing, offering, countering) is always open.
+   */
+  tradeWindow?: TradeWindow;
 };
 
 export const COLLECTIONS = {
@@ -65,6 +72,11 @@ export const COLLECTIONS = {
     // they get the gold look, and the F specials the iridescent silver.
     specialLook: "silver",
     chromeLook: "gold",
+    // Trades are accepted at the weekend; offers can be made all week.
+    tradeWindow: {
+      timeZone: "Europe/Madrid",
+      open: [{ from: "sat 00:00", to: "sun 23:59" }],
+    },
     chrome: [
       "6", "10", "15", "19", "33", "36", "50", "55", "63", "78", "85", "91",
       "106", "113", "119", "132", "135", "147", "150", "153", "157", "159", "167", "177",
@@ -86,6 +98,12 @@ export function getCollectionConfig(slug: string) {
   return Object.hasOwn(COLLECTIONS, slug)
     ? COLLECTIONS[slug as CollectionSlug]
     : undefined;
+}
+
+/** The collection's trade window, or undefined if trades are always open. */
+export function collectionTradeWindow(slug: string): TradeWindow | undefined {
+  const config: CollectionConfig | undefined = getCollectionConfig(slug);
+  return config?.tradeWindow;
 }
 
 const codeSets = new Map<string, ReadonlySet<string>>(

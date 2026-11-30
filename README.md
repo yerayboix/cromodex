@@ -67,6 +67,9 @@ per collection, so more can be added without structural changes.
 - **Safe accept** — one transaction closes the deal, cancels the other offers on
   that card and the offerer's other offers that hand over the same cards, with an
   explicit irreversible warning before it happens.
+- **Trade window (optional)** — a collection can limit accepting to certain times
+  of the week (Rumbo a Egghead: weekends). Offers and counter-offers stay open all
+  week; the board shows whether the window is open and when it changes.
 - **Mis tratos, Buscadas, Registro** — your open negotiations by whose turn it is,
   your wanted list (and how many people want each card, never who), and the
   public log of closed trades.

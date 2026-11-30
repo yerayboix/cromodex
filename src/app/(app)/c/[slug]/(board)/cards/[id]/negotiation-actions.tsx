@@ -1,15 +1,18 @@
 "use client";
 
 import { cn } from "cn";
+import { Lock } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { albumStatus, joinCodes } from "@/components/card-utils";
 import { BigCard, HandCard, MiniCards } from "@/components/cards";
+import { useTradeWindow } from "@/components/collection-context";
 import { SwapIcon } from "@/components/icons";
 import { Modal, SheetHandle } from "@/components/modal";
 import { btnDanger, btnGhost } from "@/components/ui-classes";
 import { paths } from "@/lib/paths";
+import { weekTimeLabel } from "@/lib/trade-window";
 import type { NegotiationView } from "@/server/queries";
 
 import {
@@ -39,15 +42,21 @@ export function NegotiationActions(props: Props) {
   const { slug, listingId, negotiation: n } = props;
   const [dialog, setDialog] = useState<"accept" | "reject" | "leave" | null>(null);
   const close = () => setDialog(null);
+  // Outside the trade window you can still counter or reject, not accept.
+  const window = useTradeWindow();
+  const closed = window?.enabled === true && !window.open;
 
   return (
     <>
       {n.myTurn ? (
+        <div className="flex flex-col gap-1.5">
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setDialog("accept")}
-            className="h-11 rounded-[10px] bg-table text-[15px] font-extrabold text-parchment"
+            disabled={closed}
+            aria-describedby={closed ? `window-${n.id}` : undefined}
+            className="h-11 rounded-[10px] bg-table text-[15px] font-extrabold text-parchment disabled:cursor-not-allowed disabled:opacity-45"
           >
             Aceptar
           </button>
@@ -64,6 +73,13 @@ export function NegotiationActions(props: Props) {
           >
             Rechazar
           </button>
+        </div>
+        {closed && window?.enabled && (
+          <p id={`window-${n.id}`} className="flex items-center gap-1.5 text-[13px] text-muted-ink">
+            <Lock aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2.6} />
+            Podrás aceptar {weekTimeLabel(window.next)}, cuando abra la ventana de tratos.
+          </p>
+        )}
         </div>
       ) : (
         <button

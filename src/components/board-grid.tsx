@@ -14,6 +14,7 @@ import {
   kindWords,
   lookPillClass,
 } from "@/components/card-utils";
+import { TradeWindowNotice } from "@/components/trade-window-notice";
 import { btnGold } from "@/components/ui-classes";
 import { cardInfo } from "@/lib/collections";
 import { paths } from "@/lib/paths";
@@ -69,6 +70,7 @@ export function BoardGrid({
 
   return (
     <div className="flex flex-col gap-3 lg:gap-6">
+      <TradeWindowNotice className="-mb-0.5 lg:-mb-2" />
       <div className="flex flex-wrap items-center justify-between gap-2 lg:items-end lg:gap-4">
         <div className="flex items-baseline gap-3.5">
           <Heading className="sr-only font-display text-[34px] leading-none lg:not-sr-only">
@@ -81,7 +83,7 @@ export function BoardGrid({
         <div className="flex w-full items-center justify-between gap-2 lg:w-auto">
           <nav
             aria-label="Filtrar la mesa"
-            className="-mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:px-0"
+            className="-ml-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto pl-4 [scrollbar-width:none] lg:ml-0 lg:flex-none lg:pl-0"
           >
             <FilterLink href={paths.board(slug)} active={filter === null}>
               Todas
@@ -100,7 +102,7 @@ export function BoardGrid({
               </FilterLink>
             )}
           </nav>
-          <span className="text-[13px] text-muted-table lg:hidden">
+          <span className="shrink-0 text-[13px] text-muted-table lg:hidden">
             {countLabel(cards.length)}
           </span>
         </div>
@@ -162,7 +164,7 @@ function FilterLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-[38px] items-center rounded-lg px-3.5 text-sm lg:h-10 lg:px-4 lg:text-[15px]",
+        "flex h-[38px] shrink-0 items-center rounded-lg px-3.5 whitespace-nowrap text-sm lg:h-10 lg:px-4 lg:text-[15px]",
         active
           ? "bg-parchment font-bold text-ink"
           : "border-[1.5px] border-outline font-semibold text-parchment hover:bg-parchment/5",
@@ -299,7 +301,8 @@ function Badge({ className, children }: { className: string; children: React.Rea
 
 function EmptyBoard({ slug, Heading }: { slug: string; Heading: "h1" | "h2" }) {
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col gap-3">
+      <TradeWindowNotice />
       <div className="hidden items-baseline gap-3.5 lg:flex">
         <Heading className="font-display text-[34px] leading-none">Mesa</Heading>
         <span className="text-[15px] text-muted-table">0 cartas</span>

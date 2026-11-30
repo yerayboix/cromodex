@@ -7,6 +7,8 @@ import { eq } from "drizzle-orm";
 
 import { getDb } from "../src/db";
 import { collections, listings, negotiations, profiles, trades } from "../src/db/schema";
+import { collectionTradeWindow } from "../src/lib/collections";
+import { tradeWindowState } from "../src/lib/trade-window";
 import { TradeError } from "../src/server/errors";
 import {
   acceptOffer,
@@ -22,6 +24,9 @@ const url = process.env.DATABASE_URL ?? "";
 if (!/@(127\.0\.0\.1|localhost):/.test(url)) {
   throw new Error("Refusing to run against a non-local database");
 }
+
+// A Saturday noon in Madrid: inside the weekend trade window.
+const OPEN = new Date("2026-12-05T11:00:00Z");
 
 const slug = "rumbo-a-egghead";
 let failures = 0;
@@ -89,7 +94,7 @@ async function main() {
   await rejects("offerer cannot counter out of turn", () =>
     counterOffer({ userId: marcos, slug, negotiationId: n1.id, cards: ["6"] }),
   );
-  await rejects("offerer cannot accept out of turn", () => acceptOffer(marcos, n1.id));
+  await rejects("offerer cannot accept out of turn", () => acceptOffer(marcos, n1.id, OPEN));
   await rejects("third party cannot reject", () => rejectOffer(laura, n1.id), "No participas");
   await rejects("counter must change something", () =>
     counterOffer({ userId: ana, slug, negotiationId: n1.id, cards: ["5", "5"] }),
@@ -97,13 +102,13 @@ async function main() {
   await counterOffer({ userId: ana, slug, negotiationId: n1.id, cards: ["5", "6"] });
   const n1b = (await db.select().from(negotiations).where(eq(negotiations.id, n1.id)))[0];
   ok("counter passes the turn to the offerer", n1b.turn === "offerer");
-  await rejects("owner cannot accept own counter", () => acceptOffer(ana, n1.id));
+  await rejects("owner cannot accept own counter", () => acceptOffer(ana, n1.id, OPEN));
 
   // --- concurrent accepts on the same card: exactly one wins
   await makeOffer({ userId: laura, slug, listingId: l1.id, cards: ["9"] });
   const n2 = await openNeg(l1.id, laura);
   ok("second offer gets alias B", n2.alias === "B");
-  const results = await Promise.allSettled([acceptOffer(marcos, n1.id), acceptOffer(ana, n2.id)]);
+  const results = await Promise.allSettled([acceptOffer(marcos, n1.id, OPEN), acceptOffer(ana, n2.id, OPEN)]);
   const wins = results.filter((r) => r.status === "fulfilled").length;
   ok("two simultaneous accepts: exactly one succeeds", wins === 1, results.map((r) => r.status).join(","));
   const loser = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
@@ -134,8 +139,43 @@ async function main() {
   await makeOffer({ userId: ana, slug, listingId: l3.id, cards: ["3"] });
   const n4 = await openNeg(l3.id, ana);
   await withdrawFromNegotiation(ana, n4.id);
-  await rejects("closed negotiation cannot be accepted", () => acceptOffer(laura, n4.id), "cerrada");
-  await rejects("invalid ids are business errors", () => acceptOffer(laura, "not-a-uuid"));
+  await rejects("closed negotiation cannot be accepted", () => acceptOffer(laura, n4.id, OPEN), "cerrada");
+  await rejects("invalid ids are business errors", () => acceptOffer(laura, "not-a-uuid", OPEN));
+
+  // --- trade window (weekends in Madrid for this collection)
+  const at = (iso: string) => tradeWindowState(collectionTradeWindow(slug), new Date(iso));
+  const isOpen = (iso: string) => {
+    const s = at(iso);
+    return s.enabled && s.open;
+  };
+  ok("window is closed on Friday 23:59", !isOpen("2026-12-04T22:59:00Z"));
+  ok("window opens on Saturday 00:00", isOpen("2026-12-04T23:00:00Z"));
+  ok("window is open on Sunday 23:59", isOpen("2026-12-06T22:59:00Z"));
+  ok("window closes on Monday 00:00", !isOpen("2026-12-06T23:00:00Z"));
+  ok("window follows summer time", isOpen("2027-03-27T23:30:00Z") && !isOpen("2027-03-26T22:30:00Z"));
+  const monday = at("2026-12-07T10:00:00Z");
+  ok(
+    "a closed window says when it opens",
+    monday.enabled && !monday.open && monday.next === "sat 00:00",
+  );
+  const saturday = at("2026-12-05T10:00:00Z");
+  ok("an open window says when it closes", saturday.enabled && saturday.open && saturday.next === "sun 23:59");
+  ok(
+    "a collection without a window is always open",
+    !tradeWindowState(undefined, new Date("2026-12-07T10:00:00Z")).enabled,
+  );
+
+  const l4 = await newListing(laura, "104");
+  await makeOffer({ userId: ana, slug, listingId: l4.id, cards: ["4"] });
+  const n5 = await openNeg(l4.id, ana);
+  const WEEKDAY = new Date("2026-12-07T10:00:00Z");
+  await rejects("accepting on a weekday is refused", () => acceptOffer(laura, n5.id, WEEKDAY), "ventana");
+  await counterOffer({ userId: laura, slug, negotiationId: n5.id, cards: ["4", "5"] });
+  const countered = await openNeg(l4.id, ana);
+  ok("countering works outside the window", countered?.turn === "offerer");
+  const tradeId = await acceptOffer(ana, n5.id, OPEN);
+  ok("accepting works inside the window", typeof tradeId === "string");
+
   console.log(failures === 0 ? "\nAll checks passed" : `\n${failures} check(s) failed`);
   process.exit(failures === 0 ? 0 : 1);
 }

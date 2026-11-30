@@ -28,6 +28,9 @@ const url = process.env.DATABASE_URL ?? "";
 if (!/@(127\.0\.0\.1|localhost):/.test(url)) {
   throw new Error("Refusing to run against a non-local database");
 }
+
+// A Saturday noon in Madrid: inside the weekend trade window.
+const OPEN = new Date("2026-12-05T11:00:00Z");
 process.env.NOTIFICATIONS_CONSOLE = "1";
 // Keep the console quiet: the check reads the deliveries table instead.
 console.info = () => {};
@@ -118,7 +121,7 @@ async function main() {
   // --- accept: the other offer is cancelled
   await makeOffer({ userId: laura, slug, listingId: l.id, cards: ["4"] });
   n = await snapshot();
-  await acceptOffer(ana, neg.id);
+  await acceptOffer(ana, neg.id, OPEN);
   ok(
     "accepting tells the offerer and closes the other offer",
     JSON.stringify(await since(n)) === JSON.stringify(["laura:offer.closed", "marcos:trade.done"]),

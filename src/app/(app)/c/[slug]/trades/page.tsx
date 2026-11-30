@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { albumStatus, joinCodes } from "@/components/card-utils";
 import { MiniCard } from "@/components/cards";
 import { SectionPage, SectionSkeleton } from "@/components/section-page";
+import { TradeWindowNotice } from "@/components/trade-window-notice";
 import { getCurrentUser } from "@/lib/auth";
 import { sinceLabel } from "@/lib/format";
 import { paths } from "@/lib/paths";
@@ -30,6 +31,7 @@ export default function MyTradesPage({ params }: PageProps<"/c/[slug]/trades">) 
       title="Mis tratos"
       intro="Tus cartas en la mesa, tus ofertas y tus tratos cerrados, en un solo sitio."
     >
+      <TradeWindowNotice className="-mt-1 lg:-mt-3" />
       <Suspense fallback={<SectionSkeleton />}>
         <MyTradesContent params={params} />
       </Suspense>
