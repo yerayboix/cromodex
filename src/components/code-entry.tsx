@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { field } from "@/components/ui-classes";
 import { cardCodeError, normalizeCardCode } from "@/lib/collections";
@@ -30,9 +30,12 @@ export function useCodeInput(slug: string, initial = "") {
     initial.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 4),
   );
   const [error, setError] = useState<string | null>(null);
+  // Counts rejected codes, so the field can shake every time.
+  const [rejections, setRejections] = useState(0);
   return {
     value,
     error,
+    rejections,
     set(next: string) {
       setValue(next.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 4));
       setError(null);
@@ -42,6 +45,7 @@ export function useCodeInput(slug: string, initial = "") {
       const problem = cardCodeError(slug, value);
       if (problem) {
         setError(problem);
+        setRejections((n) => n + 1);
         return null;
       }
       setValue("");
@@ -78,6 +82,16 @@ export function CodeField({
   name?: string;
 }) {
   const msgId = `${id}-msg`;
+  const ref = useRef<HTMLInputElement>(null);
+  // A rejected code shakes the field.
+  useEffect(() => {
+    if (input.rejections === 0 || !ref.current) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    ref.current.animate(
+      [0, -8, 7, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+      { duration: 300, easing: "ease-out" },
+    );
+  }, [input.rejections]);
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-[15px] font-bold">
@@ -85,6 +99,7 @@ export function CodeField({
       </label>
       <div className="flex gap-2">
         <input
+          ref={ref}
           id={id}
           name={name}
           value={input.value}

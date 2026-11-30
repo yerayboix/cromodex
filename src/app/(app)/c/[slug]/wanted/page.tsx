@@ -31,7 +31,7 @@ async function WantedContent({ params }: { params: PageProps<"/c/[slug]/wanted">
   const { mine, group } = await getWanted(collection.id, slug, user.id);
 
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-7">
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-7 motion-safe:animate-[fade-up_180ms_ease-out_both]">
       <section
         aria-labelledby="my-wanted"
         className="flex flex-col gap-3 rounded-2xl bg-parchment p-3.5 text-ink lg:gap-4 lg:rounded-[18px] lg:px-5.5 lg:pt-5 lg:pb-5.5"

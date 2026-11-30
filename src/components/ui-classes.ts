@@ -4,7 +4,7 @@
  */
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-xl px-5 font-body text-base transition-[filter,transform] active:translate-y-px disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-xl px-5 font-body text-base transition-[filter,transform] duration-150 ease-out active:translate-y-px active:scale-[0.97] motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-60";
 
 /** Dark button on parchment surfaces. */
 export const btnPrimary = `${base} h-[50px] bg-table font-extrabold text-parchment hover:brightness-110`;

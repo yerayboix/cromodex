@@ -64,7 +64,21 @@ export function CardComposer({
     setCards((cs) => [...cs, { key: `n${nextKey}`, code, isNew: isCounter }]);
     setNextKey((k) => k + 1);
   };
-  const remove = (key: string) => setCards((cs) => cs.filter((c) => c.key !== key));
+  // A removed card shrinks out before it leaves the hand.
+  const [leaving, setLeaving] = useState<Set<string>>(new Set());
+  const remove = (key: string) => {
+    const drop = () => {
+      setCards((cs) => cs.filter((c) => c.key !== key));
+      setLeaving((l) => {
+        const next = new Set(l);
+        next.delete(key);
+        return next;
+      });
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return drop();
+    setLeaving((l) => new Set(l).add(key));
+    setTimeout(drop, 160);
+  };
 
   // Only when you give the cards in the hand (you are the offerer).
   const counts = new Map<string, number>();
@@ -99,11 +113,15 @@ export function CardComposer({
             key={c.key}
             type="button"
             onClick={() => remove(c.key)}
+            disabled={leaving.has(c.key)}
             aria-label={`Quitar el ${c.code}${c.isNew ? ", añadida por ti" : ""}`}
             className={cn(
               "relative",
               i > 0 && "-ml-3.5",
               i % 2 === 0 ? "-rotate-6" : "rotate-6",
+              // Cards you add hop into the hand; the ones you remove shrink out.
+              c.key.startsWith("n") && "motion-safe:animate-[card-in_220ms_cubic-bezier(.2,.8,.2,1)]",
+              leaving.has(c.key) && "motion-safe:animate-[card-out_160ms_ease-in_forwards]",
             )}
             style={{ zIndex: i }}
           >

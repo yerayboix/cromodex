@@ -130,8 +130,13 @@ export function BoardGrid({
         </div>
       ) : (
         <ul className="grid grid-cols-3 gap-x-2.5 gap-y-3 lg:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] lg:gap-x-[18px] lg:gap-y-[22px]">
-          {cards.map((card) => (
-            <li key={card.id}>
+          {cards.map((card, i) => (
+            <li
+              key={card.id}
+              className="motion-safe:animate-[fade-up_180ms_ease-out_both]"
+              // A short cascade as the table loads (capped, so long tables do not wait).
+              style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
+            >
               <CardTile
                 slug={slug}
                 card={card}
@@ -215,7 +220,7 @@ function CardTile({
       aria-label={aria}
       aria-current={selected ? "true" : undefined}
       className={cn(
-        "relative block rounded-[10px] text-ink shadow-card transition-transform hover:-translate-y-0.5",
+        "relative block rounded-[10px] text-ink shadow-card transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-0.5 active:translate-y-px active:scale-[0.97] active:shadow-[0_1px_0_rgb(4_22_33/0.6)] motion-reduce:transition-none",
         selected && "-translate-y-1 outline-3 outline-offset-4 outline-gold",
       )}
     >

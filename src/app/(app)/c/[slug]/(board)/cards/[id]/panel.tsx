@@ -14,7 +14,7 @@ export function CardPanel({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col motion-safe:animate-[fade-up_180ms_ease-out_both]">
       <div className="flex flex-col gap-3 px-1.5 pt-2.5 pb-4.5 lg:bg-chart-fine lg:px-5.5 lg:pt-3.5 lg:pb-5.5">
         {head}
       </div>
