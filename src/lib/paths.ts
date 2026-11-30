@@ -2,6 +2,8 @@
 export const paths = {
   board: (slug: string) => `/c/${slug}`,
   missing: (slug: string) => `/c/${slug}?filter=missing`,
+  boardFilter: (slug: string, filter: "missing" | "chrome" | "sets") =>
+    `/c/${slug}?filter=${filter}`,
   publish: (slug: string, code?: string) =>
     code ? `/c/${slug}/publish?code=${encodeURIComponent(code)}` : `/c/${slug}/publish`,
   card: (slug: string, listingId: string) => `/c/${slug}/cards/${listingId}`,

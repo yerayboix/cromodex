@@ -86,6 +86,7 @@ Notes:
 - The **current proposal** is the one with the highest `seq`.
 - **A listing is one copy**: listing N copies creates N independent `listings`. Each can be traded at most once (`trades.listing_id` is unique).
 - **Card codes** for each collection live in `src/lib/collections.ts` (there is no `cards` table). It is a pure module: the client uses it to validate while typing and the server reuses the same validator before inserting. There is **no** check that the user owns the card.
+- The same file lists each collection's **card kinds**: `chrome` codes, `sets` (codes in reading order and a column count) and `specialStyle` (`sun` | `holo` | `night`). `cardInfo(slug, code)` answers how to draw a card. Card components read the collection from a client context (`CollectionProvider` in the collection layout); the faces are CSS classes in `globals.css` (`frame-chrome`, `face-chrome`, `face-mural`, `face-special`), and the special face is picked by `[data-special]` on the collection shell.
 - `trades` is independent from `negotiations` so the log is immutable.
 - Every exposed ID is a **random UUID** (never sequential).
 - `app.profiles` is filled by a **trigger on `auth.users`**: creating a user in Supabase creates their profile with `display_name` = the `display_name` metadata or, if missing, the local part of the email.

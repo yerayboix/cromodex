@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { joinCodes } from "@/components/cards";
+import { joinCodes } from "@/components/card-utils";
 import { getCurrentUser } from "@/lib/auth";
 import { paths } from "@/lib/paths";
 import { getCollection } from "@/server/collections";

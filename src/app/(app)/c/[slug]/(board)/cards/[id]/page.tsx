@@ -6,7 +6,8 @@ import { Suspense } from "react";
 
 import { Check, Plus } from "lucide-react";
 
-import { BigCard, MiniCards, albumStatus, joinCodes } from "@/components/cards";
+import { albumStatus, joinCodes } from "@/components/card-utils";
+import { BigCard, MiniCards } from "@/components/cards";
 import { btnOutline, btnPrimary } from "@/components/ui-classes";
 import { getCurrentUser } from "@/lib/auth";
 import { sinceLabel } from "@/lib/format";

@@ -4,7 +4,8 @@ import { cn } from "cn";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
-import { BigCard, HandCard, MiniCards, albumStatus, joinCodes } from "@/components/cards";
+import { albumStatus, joinCodes } from "@/components/card-utils";
+import { BigCard, HandCard, MiniCards } from "@/components/cards";
 import { SwapIcon } from "@/components/icons";
 import { Modal, SheetHandle } from "@/components/modal";
 import { btnDanger, btnGhost } from "@/components/ui-classes";

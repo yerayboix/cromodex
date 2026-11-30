@@ -1,16 +1,23 @@
 "use client";
 
 import { cn } from "cn";
-import { Lock, Minus, Plus, X } from "lucide-react";
+import { Lock, Minus, Plus, Puzzle, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 
-import { BigCard, frameDelay } from "@/components/cards";
+import { faceLook, frameClass, frameDelay, joinCodes, kindWords } from "@/components/card-utils";
+import { BigCard } from "@/components/cards";
 import { CodeField, Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
 import { Modal, SheetHandle } from "@/components/modal";
 import { btnGold, btnOutline, btnPrimary } from "@/components/ui-classes";
-import { isSpecialCode } from "@/lib/collections";
+import {
+  type CardSet,
+  cardInfo,
+  collectionSets,
+  isSpecialCode,
+  setName,
+} from "@/lib/collections";
 import { paths } from "@/lib/paths";
 
 import type { ActionState } from "../actions";
@@ -68,6 +75,11 @@ export function Album({
   const regular = visible.filter((c) => !isSpecialCode(c));
   const specials = visible.filter(isSpecialCode);
 
+  const chromeCodes = codes.filter((c) => cardInfo(slug, c).chrome);
+  const chromeOwned = chromeCodes.filter((c) => copies[c]).length;
+  const sets = collectionSets(slug);
+  const setsDone = sets.filter((s) => s.codes.every((c) => copies[c])).length;
+
   const change = (code: string, n: number) => {
     setError(null);
     startTransition(async () => {
@@ -124,6 +136,22 @@ export function Album({
               style={{ width: `${pct}%` }}
             />
           </div>
+          {(chromeCodes.length > 0 || sets.length > 0) && (
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-table lg:text-sm">
+              {chromeCodes.length > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className="frame-chrome size-3 rounded-[3px]" />
+                  Cromadas {chromeOwned} de {chromeCodes.length}
+                </span>
+              )}
+              {sets.length > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <Puzzle aria-hidden="true" className="size-3.5 text-gold" strokeWidth={2.4} />
+                  Conjuntos completos {setsDone} de {sets.length}
+                </span>
+              )}
+            </p>
+          )}
           <nav aria-label="Filtrar el álbum" className="flex flex-wrap gap-2">
             <FilterLink href={paths.album(slug)} active={filter === "all"}>
               Todas
@@ -159,14 +187,14 @@ export function Album({
         ) : (
           <>
             {regular.length > 0 && (
-              <SlotGrid label="Cartas" codes={regular} copies={copies} onOpen={setOpenCode} />
+              <SlotGrid slug={slug} label="Cartas" codes={regular} copies={copies} onOpen={setOpenCode} />
             )}
             {specials.length > 0 && (
               <section aria-labelledby="album-specials" className="flex flex-col gap-2.5">
                 <h2 id="album-specials" className="px-0.5 font-display text-lg lg:text-[21px]">
                   Especiales
                 </h2>
-                <SlotGrid label="Especiales" codes={specials} copies={copies} onOpen={setOpenCode} />
+                <SlotGrid slug={slug} label="Especiales" codes={specials} copies={copies} onOpen={setOpenCode} />
               </section>
             )}
           </>
@@ -216,6 +244,7 @@ export function Album({
             slug={slug}
             code={openCode}
             count={copies[openCode] ?? 0}
+            copies={copies}
             onChange={(n) => change(openCode, n)}
             onClose={() => setOpenCode(null)}
           />
@@ -252,61 +281,166 @@ function FilterLink({
 }
 
 function SlotGrid({
+  slug,
   label,
   codes,
   copies,
   onOpen,
 }: {
+  slug: string;
   label: string;
   codes: string[];
   copies: Copies;
   onOpen: (code: string) => void;
 }) {
+  // A set is drawn once, as a block, where its first visible piece would be.
+  const drawn = new Set<CardSet>();
   return (
     <ul
       aria-label={label}
       className="grid grid-cols-6 gap-x-[7px] gap-y-2 sm:grid-cols-[repeat(auto-fill,minmax(56px,1fr))] lg:gap-x-2 lg:gap-y-2.5"
     >
-      {codes.map((code) => (
-        <li key={code}>
-          <Slot code={code} count={copies[code] ?? 0} onOpen={() => onOpen(code)} />
-        </li>
-      ))}
+      {codes.map((code) => {
+        const piece = cardInfo(slug, code).piece;
+        if (piece) {
+          if (drawn.has(piece.set)) return null;
+          drawn.add(piece.set);
+          return (
+            <li key={code} className="col-span-full">
+              <SetBlock slug={slug} set={piece.set} copies={copies} onOpen={onOpen} />
+            </li>
+          );
+        }
+        return (
+          <li key={code}>
+            <Slot slug={slug} code={code} count={copies[code] ?? 0} onOpen={() => onOpen(code)} />
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-function slotLabel(code: string, n: number) {
-  if (n === 0) return `El ${code}: te falta`;
-  if (n === 1) return `El ${code}: la tienes`;
-  return `El ${code}: la tienes, ${n - 1} ${n === 2 ? "repetida" : "repetidas"}`;
+/** "Te falta la 3", "Te faltan la 2 y la 3", "Completo" (UI copy). */
+function setMissingLabel(missing: string[]) {
+  if (missing.length === 0) return "Completo. ¡Ya tienes la imagen entera!";
+  const list = joinCodes(missing.map((c) => `la ${c}`));
+  return missing.length === 1 ? `Te falta ${list}.` : `Te faltan ${list}.`;
+}
+
+/** A set as one block: its pieces in their real shape, and what is left. */
+function SetBlock({
+  slug,
+  set,
+  copies,
+  onOpen,
+}: {
+  slug: string;
+  set: CardSet;
+  copies: Copies;
+  onOpen: (code: string) => void;
+}) {
+  const have = set.codes.filter((c) => copies[c]).length;
+  const missing = set.codes.filter((c) => !copies[c]);
+  const titleId = `set-${set.codes[0]}`;
+  return (
+    <section
+      aria-labelledby={titleId}
+      className={cn(
+        "flex items-center gap-3.5 rounded-[14px] border-[1.5px] bg-table-deep/55 px-3 py-2.5 lg:gap-4",
+        missing.length === 0 ? "border-ok/70" : "border-gold/40",
+      )}
+    >
+      <div
+        className="grid shrink-0 gap-0.5"
+        style={{ gridTemplateColumns: `repeat(${set.cols}, 56px)` }}
+      >
+        {set.codes.map((code) => (
+          <Slot
+            key={code}
+            slug={slug}
+            code={code}
+            count={copies[code] ?? 0}
+            onOpen={() => onOpen(code)}
+            inSet
+          />
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 id={titleId} className="flex items-center gap-1.5 font-display text-[15px] leading-tight lg:text-base">
+          <Puzzle aria-hidden="true" className="size-4 shrink-0 text-gold" strokeWidth={2.4} />
+          {setName(set)}
+        </h3>
+        <p className="font-display text-xl leading-none text-gold">
+          {have}{" "}
+          <span className="font-body text-[13px] font-bold text-muted-table">
+            de {set.codes.length} piezas
+          </span>
+        </p>
+        <p className="text-[13px] leading-snug text-muted-table">{setMissingLabel(missing)}</p>
+      </div>
+    </section>
+  );
+}
+
+function slotLabel(code: string, n: number, kind: string[] = []) {
+  const name = [`El ${code}`, ...kind].join(", ");
+  if (n === 0) return `${name}: te falta`;
+  if (n === 1) return `${name}: la tienes`;
+  return `${name}: la tienes, ${n - 1} ${n === 2 ? "repetida" : "repetidas"}`;
 }
 
 /** One place in the album: an empty slot, or the card when you own it. */
-function Slot({ code, count, onOpen }: { code: string; count: number; onOpen: () => void }) {
+function Slot({
+  slug,
+  code,
+  count,
+  onOpen,
+  inSet = false,
+}: {
+  slug: string;
+  code: string;
+  count: number;
+  onOpen: () => void;
+  /** Drawn inside its set's block: the gold outline marks the gap. */
+  inSet?: boolean;
+}) {
   const owned = count > 0;
-  const special = isSpecialCode(code);
+  const info = cardInfo(slug, code);
+  const face = faceLook(info, "bg-parchment");
+  const kind = kindWords(info).filter((w) => !w.startsWith("pieza"));
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={slotLabel(code, count)}
+      aria-label={slotLabel(code, count, kind)}
       aria-haspopup="dialog"
       className={cn(
         "relative block w-full rounded-md p-0.5 transition-transform active:scale-95 motion-reduce:transition-none",
         owned
-          ? special
-            ? "frame-special"
-            : "bg-wood"
-          : "outline-[1.5px] -outline-offset-[1.5px] outline-muted-table/45 outline-dashed hover:outline-muted-table",
+          ? frameClass(info, "bg-wood")
+          : cn(
+              "outline-[1.5px] -outline-offset-[1.5px] outline-dashed",
+              inSet
+                ? "outline-gold/55 hover:outline-gold"
+                : info.chrome
+                  ? "outline-[#dce6ee]/75 hover:outline-[#dce6ee]"
+                  : "outline-muted-table/45 hover:outline-muted-table",
+            ),
       )}
-      style={owned && special ? frameDelay(code) : undefined}
+      style={frameDelay(code)}
     >
       <span
         className={cn(
           "flex h-[66px] items-end justify-center rounded pb-1.5 font-display text-base leading-none lg:h-[72px] lg:text-[17px]",
-          owned ? "bg-parchment text-ink" : "bg-table-deep/55 text-muted-table/80",
+          owned
+            ? cn("text-ink", face.className)
+            : cn(
+                "bg-table-deep/55",
+                inSet ? "text-[#e9c46a]" : info.chrome ? "text-[#c9d5de]" : "text-muted-table/80",
+              ),
         )}
+        style={owned ? face.style : undefined}
       >
         {code}
       </span>
@@ -329,14 +463,18 @@ function CardSheet({
   count,
   onChange,
   onClose,
+  copies,
 }: {
   slug: string;
   code: string;
   count: number;
   onChange: (n: number) => void;
   onClose: () => void;
+  copies: Copies;
 }) {
   const repeats = Math.max(0, count - 1);
+  const info = cardInfo(slug, code);
+  const setHave = info.piece ? info.piece.set.codes.filter((c) => copies[c]).length : 0;
   return (
     <div className="flex flex-col gap-5 px-4.5 pt-2.5 pb-6.5 lg:p-7">
       <SheetHandle />
@@ -357,6 +495,16 @@ function CardSheet({
                   : `Tienes ${repeats} ${repeats === 1 ? "repetida" : "repetidas"}.`}
               </p>
             </>
+          )}
+          {info.chrome && <p className="text-sm font-bold text-[#4d5a64]">Cromada</p>}
+          {info.piece && (
+            <p className="flex items-start gap-1.5 text-sm leading-snug text-muted-ink">
+              <Puzzle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ok" strokeWidth={2.6} />
+              <span>
+                Pieza {info.piece.index} de {info.piece.size} del {setName(info.piece.set).toLowerCase()}.
+                Tienes {setHave} de {info.piece.size}.
+              </span>
+            </p>
           )}
         </div>
       </div>
@@ -493,19 +641,25 @@ function PackForm({
       </div>
 
       <ol aria-label="Cartas de este sobre" className="grid grid-cols-5 gap-2 lg:gap-1.5">
-        {pack.map((code, i) => (
+        {pack.map((code, i) => {
+          const info = cardInfo(slug, code);
+          const face = faceLook(info, "bg-panel");
+          return (
           <li key={`${code}-${i}`} className="flex flex-col items-center gap-1.5">
             <button
               type="button"
               onClick={() => setPack(pack.filter((_, j) => j !== i))}
               aria-label={`Quitar el ${code} del sobre`}
-              className={cn(
-                "block w-full rounded-[7px] p-0.5 lg:rounded-md",
-                isSpecialCode(code) ? "frame-special" : "bg-wood",
-              )}
-              style={isSpecialCode(code) ? frameDelay(code) : undefined}
+              className={cn("block w-full rounded-[7px] p-0.5 lg:rounded-md", frameClass(info, "bg-wood"))}
+              style={frameDelay(code)}
             >
-              <span className="flex h-[78px] items-end justify-center rounded-[5px] bg-panel pb-1.5 font-display text-lg leading-none text-ink lg:h-[62px] lg:rounded lg:text-[15px]">
+              <span
+                className={cn(
+                  "flex h-[78px] items-end justify-center rounded-[5px] pb-1.5 font-display text-lg leading-none text-ink lg:h-[62px] lg:rounded lg:text-[15px]",
+                  face.className,
+                )}
+                style={face.style}
+              >
                 {code}
               </span>
             </button>
@@ -518,7 +672,8 @@ function PackForm({
               {isNew(code, i) ? "Nueva" : "Repe"}
             </span>
           </li>
-        ))}
+          );
+        })}
         {Array.from({ length: placeholders }, (_, i) => (
           <li key={`empty-${i}`} aria-hidden="true" className="flex flex-col items-center gap-1.5">
             <span

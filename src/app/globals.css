@@ -250,3 +250,143 @@
     background: rgb(4 22 33 / 0.62);
   }
 }
+
+/* ---------------------------------------------------------------------
+ * Card kinds. Chrome cards ("cromadas") get a silver frame and a glint
+ * that crosses the face; pieces of a set show their slice of a shared
+ * picture (position set inline); specials get the collection's special
+ * face, chosen with [data-special] on the collection shell ("sun" is the
+ * default, "holo" and "night" are the alternatives).
+ * ------------------------------------------------------------------ */
+@layer components {
+  .frame-chrome {
+    background: linear-gradient(135deg, #7d8a96 0%, #eef2f5 32%, #98a5b1 52%, #f7f9fb 72%, #8794a0 100%);
+  }
+
+  .face-chrome {
+    position: relative;
+    overflow: hidden;
+    background-color: #eef0ec;
+  }
+  .face-chrome::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.8) 45%, rgb(150 215 255 / 0.4) 50%, rgb(255 170 225 / 0.35) 55%, transparent 66%);
+    background-size: 260% 100%;
+    background-position: 40% 0;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: card-glint 3.4s ease-in-out infinite;
+      animation-delay: var(--frame-delay, 0s);
+    }
+  }
+
+  /* Rings of a shared picture, plus lined paper, sliced per piece. */
+  .face-mural {
+    background-image:
+      radial-gradient(circle at 50% 50%, transparent 0 18%, rgb(44 110 90 / 0.45) 18% 22%, transparent 22% 36%, rgb(13 59 84 / 0.35) 36% 40%, transparent 40% 54%, rgb(184 116 20 / 0.35) 54% 57%, transparent 57%),
+      repeating-linear-gradient(0deg, rgb(107 66 38 / 0.1) 0 1px, transparent 1px 14px);
+  }
+
+  /* Special face. Content stays above the effects (isolation). */
+  .face-special {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  /* A. Sun (default): gold foil, slow rays and a gold sweep. */
+  .face-special {
+    background: radial-gradient(circle at 50% 42%, #fff6d2 0%, #f7de8a 30%, #e2a93a 70%, #b87414 100%);
+    color: #6b3d06 !important;
+    text-shadow: 0 1px 0 #fff3c4;
+  }
+  .face-special::before {
+    content: "";
+    position: absolute;
+    inset: -60%;
+    z-index: -1;
+    background: repeating-conic-gradient(from 0deg at 50% 50%, rgb(255 250 225 / 0.55) 0deg 5deg, transparent 5deg 15deg);
+    @media (prefers-reduced-motion: no-preference) {
+      animation: card-spin 26s linear infinite;
+    }
+  }
+  .face-special::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.85) 47%, rgb(255 236 170 / 0.5) 52%, transparent 62%);
+    background-size: 260% 100%;
+    background-position: 40% 0;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: card-glint 2.8s ease-in-out infinite;
+      animation-delay: var(--frame-delay, 0s);
+    }
+  }
+
+  /* B. Holo: rainbow foil moving over the parchment. */
+  [data-special="holo"] .face-special {
+    background: var(--theme-parchment);
+    color: var(--theme-ink) !important;
+    text-shadow: 0 1px 0 rgb(255 255 255 / 0.8);
+  }
+  [data-special="holo"] .face-special::before {
+    inset: 0;
+    background: linear-gradient(115deg, #ff9ac1, #ffe17a, #8affc1, #7ad7ff, #c59bff, #ff9ac1, #ffe17a);
+    background-size: 300% 300%;
+    mix-blend-mode: multiply;
+    opacity: 0.55;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: card-holo 6s ease-in-out infinite alternate;
+    }
+  }
+  [data-special="holo"] .face-special::after {
+    background:
+      radial-gradient(circle, rgb(255 255 255 / 0.9) 0 1px, transparent 1.5px) 0 0 / 14px 14px,
+      linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.9) 47%, transparent 60%) 40% 0 / 260% 100%;
+  }
+
+  /* C. Night: night blue, twinkling stars, gold filigree and lettering. */
+  [data-special="night"] .face-special {
+    background: radial-gradient(circle at 50% 40%, #16557a 0%, #0d3b54 45%, #061f2e 100%);
+    color: #f2d27a !important;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.5), 0 0 10px rgb(247 222 138 / 0.45);
+  }
+  [data-special="night"] .face-special::before {
+    inset: 0;
+    background:
+      radial-gradient(circle, #fff3c4 0 1px, transparent 1.6px) 3px 5px / 23px 29px,
+      radial-gradient(circle, #f7de8a 0 1.2px, transparent 1.8px) 11px 17px / 31px 37px;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: card-twinkle 2.4s ease-in-out infinite alternate;
+    }
+  }
+  [data-special="night"] .face-special::after {
+    inset: 4px;
+    border: 1px solid rgb(233 196 106 / 0.7);
+    border-radius: 4px;
+    background: none;
+    animation: none;
+  }
+}
+
+@keyframes card-glint {
+  0% { background-position: 130% 0; }
+  55%,
+  100% { background-position: -70% 0; }
+}
+
+@keyframes card-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes card-holo {
+  to { background-position: 100% 100%; }
+}
+
+@keyframes card-twinkle {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}

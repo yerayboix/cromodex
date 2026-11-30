@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { MiniCard, albumStatus, joinCodes } from "@/components/cards";
+import { albumStatus, joinCodes } from "@/components/card-utils";
+import { MiniCard } from "@/components/cards";
 import { SectionPage, SectionSkeleton } from "@/components/section-page";
 import { getCurrentUser } from "@/lib/auth";
 import { sinceLabel } from "@/lib/format";

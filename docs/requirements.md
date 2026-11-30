@@ -14,6 +14,11 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 - Everything belongs to a **collection**. For now there is only *One Piece — Rumbo a Egghead* (Panini): stickers `1`–`177` and `F1`–`F27`.
 - The model must allow adding collections in the future without structural changes.
 - The list of valid codes for each collection is **defined in the app's code** (it is official and fixed); typed codes are validated against it.
+- Each collection also says which cards are of each **kind**, and the app draws them apart everywhere (board, album, trades):
+  - **Special** (`F1`–`F27` here): gold frame that turns and a special face. Three faces exist, chosen per collection: *sun* (gold foil with rays, the default), *holo* (rainbow foil) and *night* (night blue, stars, gold lettering).
+  - **Chrome** (*cromadas*): silver frame and a glint that crosses the face.
+  - **Piece of a set** (*conjunto*): cards that together form one picture. Each shows its slice of a shared picture and "Pieza 2/4". The album draws each set as one block in its real shape with what is missing.
+  - A card can be chrome and a piece of a set at once. The board can be filtered by chrome cards and by set pieces.
 
 ## 3. Listings (board)
 

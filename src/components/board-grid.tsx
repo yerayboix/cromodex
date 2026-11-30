@@ -1,15 +1,17 @@
 "use client";
 
 import { cn } from "cn";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, Puzzle } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
-import { frameDelay } from "@/components/cards";
+import { faceLook, frameClass, frameDelay, ghostClass, kindWords } from "@/components/card-utils";
 import { btnGold } from "@/components/ui-classes";
-import { isSpecialCode } from "@/lib/collections";
+import { cardInfo } from "@/lib/collections";
 import { paths } from "@/lib/paths";
 import type { BoardCard } from "@/server/queries";
+
+type BoardFilter = "missing" | "chrome" | "sets";
 
 /**
  * The cards on the table. Reads the filter (?filter=missing) and the open
@@ -34,16 +36,26 @@ export function BoardGrid({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const onBoard = pathname === paths.board(slug);
-  const missing = onBoard && searchParams.get("filter") === "missing";
+  const param = onBoard ? searchParams.get("filter") : null;
+  const filter: BoardFilter | null =
+    param === "missing" || param === "chrome" || param === "sets" ? param : null;
+  const missing = filter === "missing";
   const selectedId = /\/cards\/([^/]+)/.exec(pathname)?.[1];
   // When a panel or dialog is open it carries the page heading.
   const Heading = onBoard ? "h1" : "h2";
+  const hasChrome = all.some((c) => cardInfo(slug, c.code).chrome);
+  const hasSets = all.some((c) => cardInfo(slug, c.code).piece);
 
   // "Me faltan": cards someone else offers that are missing from your album;
   // until you start an album, the codes on your wanted list instead.
   const wanted = new Set(wantedCodes);
   const isMissing = (code: string) => (album ? !album.has(code) : wanted.has(code));
-  const cards = missing ? all.filter((c) => !c.isMine && isMissing(c.code)) : all;
+  const cards = all.filter((c) => {
+    if (filter === "missing") return !c.isMine && isMissing(c.code);
+    if (filter === "chrome") return cardInfo(slug, c.code).chrome;
+    if (filter === "sets") return cardInfo(slug, c.code).piece !== null;
+    return true;
+  });
 
   if (all.length === 0) return <EmptyBoard slug={slug} Heading={Heading} />;
 
@@ -59,13 +71,26 @@ export function BoardGrid({
           </span>
         </div>
         <div className="flex w-full items-center justify-between gap-2 lg:w-auto">
-          <nav aria-label="Filtrar la mesa" className="flex gap-1.5">
-            <FilterLink href={paths.board(slug)} active={!missing}>
+          <nav
+            aria-label="Filtrar la mesa"
+            className="-mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:px-0"
+          >
+            <FilterLink href={paths.board(slug)} active={filter === null}>
               Todas
             </FilterLink>
             <FilterLink href={paths.missing(slug)} active={missing}>
               Me faltan
             </FilterLink>
+            {(hasChrome || filter === "chrome") && (
+              <FilterLink href={paths.boardFilter(slug, "chrome")} active={filter === "chrome"}>
+                Cromadas
+              </FilterLink>
+            )}
+            {(hasSets || filter === "sets") && (
+              <FilterLink href={paths.boardFilter(slug, "sets")} active={filter === "sets"}>
+                Conjuntos
+              </FilterLink>
+            )}
           </nav>
           <span className="text-[13px] text-muted-table lg:hidden">
             {countLabel(cards.length)}
@@ -76,16 +101,22 @@ export function BoardGrid({
       {cards.length === 0 ? (
         <div className="flex flex-col items-start gap-3 py-10">
           <p className="max-w-md text-[15px] leading-normal text-muted-table">
-            {album
-              ? "Ahora mismo no hay en la mesa ninguna carta que te falte en el álbum."
-              : "Ahora mismo no hay ninguna carta de tu lista en la mesa."}
+            {filter === "chrome"
+              ? "Ahora mismo no hay ninguna cromada en la mesa."
+              : filter === "sets"
+                ? "Ahora mismo no hay ninguna pieza de un conjunto en la mesa."
+                : album
+                  ? "Ahora mismo no hay en la mesa ninguna carta que te falte en el álbum."
+                  : "Ahora mismo no hay ninguna carta de tu lista en la mesa."}
           </p>
-          <Link
-            href={album ? paths.album(slug) : paths.wanted(slug)}
-            className="font-bold text-parchment underline underline-offset-4"
-          >
-            {album ? "Ver tu álbum" : "Revisar tus buscadas"}
-          </Link>
+          {filter === "missing" && (
+            <Link
+              href={album ? paths.album(slug) : paths.wanted(slug)}
+              className="font-bold text-parchment underline underline-offset-4"
+            >
+              {album ? "Ver tu álbum" : "Revisar tus buscadas"}
+            </Link>
+          )}
         </div>
       ) : (
         <ul className="grid grid-cols-3 gap-x-2.5 gap-y-3 lg:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] lg:gap-x-[18px] lg:gap-y-[22px]">
@@ -153,8 +184,14 @@ function CardTile({
   inAlbum: boolean | null;
 }) {
   const label = offersLabel(card);
+  const info = cardInfo(slug, card.code);
+  const picture = faceLook(info, "bg-card-blank", "bg-panel-2");
+  const kind = [info.chrome ? "Cromada" : null, info.piece ? `${info.piece.index}/${info.piece.size}` : null]
+    .filter(Boolean)
+    .join(" ");
   const aria = [
     `Carta ${card.code}`,
+    ...kindWords(info),
     label,
     card.isMine ? "tuya" : null,
     inAlbum === true ? "ya la tienes" : inAlbum === false ? "te falta" : null,
@@ -172,16 +209,21 @@ function CardTile({
         selected && "-translate-y-1 outline-3 outline-offset-4 outline-gold",
       )}
     >
-      <div
-        className={cn(
-          "rounded-[10px] p-[3px]",
-          isSpecialCode(card.code) ? "frame-special" : "frame-regular",
-        )}
-        style={frameDelay(card.id)}
-      >
-        <div className="flex h-[162px] flex-col gap-[5px] rounded-[7px] bg-parchment p-[5px] lg:h-[200px] lg:gap-1.5 lg:p-1.5">
-          <div className="bg-card-blank relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[5px]">
-            <span aria-hidden="true" className="font-display text-[34px] text-[#d0bc93] lg:text-[40px]">
+      <div className={cn("rounded-[10px] p-[3px]", frameClass(info))} style={frameDelay(card.id)}>
+        <div
+          className={cn(
+            "flex h-[162px] flex-col gap-[5px] rounded-[7px] p-[5px] lg:h-[200px] lg:gap-1.5 lg:p-1.5",
+            info.chrome ? "bg-[#eef0ec]" : "bg-parchment",
+          )}
+        >
+          <div
+            className={cn(
+              "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[5px]",
+              picture.className,
+            )}
+            style={{ ...picture.style, ...frameDelay(card.id) }}
+          >
+            <span aria-hidden="true" className={cn("font-display text-[34px] lg:text-[40px]", ghostClass(info))}>
               {card.code}
             </span>
             {inAlbum !== null && (
@@ -205,6 +247,18 @@ function CardTile({
           </div>
         </div>
       </div>
+      {kind && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute -top-1.5 -left-1 flex h-[22px] items-center gap-1 rounded-full px-2 text-[11px] font-extrabold shadow-[0_2px_0_rgb(4_22_33/0.55)] lg:-top-[7px] lg:-left-[5px] lg:h-6 lg:px-[9px] lg:text-xs",
+            info.piece ? "bg-parchment text-ok" : "bg-[#dde4ea] text-[#2a3a46]",
+          )}
+        >
+          {info.piece && <Puzzle className="size-3" strokeWidth={2.6} />}
+          {kind}
+        </span>
+      )}
       {card.myTurn ? (
         <Badge className="bg-turn text-white">Te toca</Badge>
       ) : card.isMine ? (
