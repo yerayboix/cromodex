@@ -194,6 +194,9 @@ To stop the stack: `npm run local:stop` (data is kept between runs).
 > environment. If your `.env.local` contains Telegram credentials, the local app
 > will send **real** Telegram messages — leave them out for local work, or use a
 > separate test bot (see [Notifications](#notifications)).
+>
+> It also sets `NEXT_PUBLIC_TRADE_WINDOW=off`, so locally trades can be accepted
+> any day; the trade window checks turn it back on for themselves.
 
 ## Working against a Supabase cloud project
 

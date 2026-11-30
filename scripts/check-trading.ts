@@ -25,8 +25,6 @@ if (!/@(127\.0\.0\.1|localhost):/.test(url)) {
   throw new Error("Refusing to run against a non-local database");
 }
 
-// A Saturday noon in Madrid: inside the weekend trade window.
-const OPEN = new Date("2026-12-05T11:00:00Z");
 
 const slug = "rumbo-a-egghead";
 let failures = 0;
@@ -94,7 +92,7 @@ async function main() {
   await rejects("offerer cannot counter out of turn", () =>
     counterOffer({ userId: marcos, slug, negotiationId: n1.id, cards: ["6"] }),
   );
-  await rejects("offerer cannot accept out of turn", () => acceptOffer(marcos, n1.id, OPEN));
+  await rejects("offerer cannot accept out of turn", () => acceptOffer(marcos, n1.id));
   await rejects("third party cannot reject", () => rejectOffer(laura, n1.id), "No participas");
   await rejects("counter must change something", () =>
     counterOffer({ userId: ana, slug, negotiationId: n1.id, cards: ["5", "5"] }),
@@ -102,13 +100,13 @@ async function main() {
   await counterOffer({ userId: ana, slug, negotiationId: n1.id, cards: ["5", "6"] });
   const n1b = (await db.select().from(negotiations).where(eq(negotiations.id, n1.id)))[0];
   ok("counter passes the turn to the offerer", n1b.turn === "offerer");
-  await rejects("owner cannot accept own counter", () => acceptOffer(ana, n1.id, OPEN));
+  await rejects("owner cannot accept own counter", () => acceptOffer(ana, n1.id));
 
   // --- concurrent accepts on the same card: exactly one wins
   await makeOffer({ userId: laura, slug, listingId: l1.id, cards: ["9"] });
   const n2 = await openNeg(l1.id, laura);
   ok("second offer gets alias B", n2.alias === "B");
-  const results = await Promise.allSettled([acceptOffer(marcos, n1.id, OPEN), acceptOffer(ana, n2.id, OPEN)]);
+  const results = await Promise.allSettled([acceptOffer(marcos, n1.id), acceptOffer(ana, n2.id)]);
   const wins = results.filter((r) => r.status === "fulfilled").length;
   ok("two simultaneous accepts: exactly one succeeds", wins === 1, results.map((r) => r.status).join(","));
   const loser = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
@@ -139,10 +137,12 @@ async function main() {
   await makeOffer({ userId: ana, slug, listingId: l3.id, cards: ["3"] });
   const n4 = await openNeg(l3.id, ana);
   await withdrawFromNegotiation(ana, n4.id);
-  await rejects("closed negotiation cannot be accepted", () => acceptOffer(laura, n4.id, OPEN), "cerrada");
-  await rejects("invalid ids are business errors", () => acceptOffer(laura, "not-a-uuid", OPEN));
+  await rejects("closed negotiation cannot be accepted", () => acceptOffer(laura, n4.id), "cerrada");
+  await rejects("invalid ids are business errors", () => acceptOffer(laura, "not-a-uuid"));
 
-  // --- trade window (weekends in Madrid for this collection)
+  // --- trade window (weekends in Madrid for this collection). The local
+  // stack turns windows off; these checks turn it back on.
+  process.env.NEXT_PUBLIC_TRADE_WINDOW = "on";
   const at = (iso: string) => tradeWindowState(collectionTradeWindow(slug), new Date(iso));
   const isOpen = (iso: string) => {
     const s = at(iso);
@@ -173,8 +173,10 @@ async function main() {
   await counterOffer({ userId: laura, slug, negotiationId: n5.id, cards: ["4", "5"] });
   const countered = await openNeg(l4.id, ana);
   ok("countering works outside the window", countered?.turn === "offerer");
-  const tradeId = await acceptOffer(ana, n5.id, OPEN);
+  const SATURDAY = new Date("2026-12-05T11:00:00Z");
+  const tradeId = await acceptOffer(ana, n5.id, SATURDAY);
   ok("accepting works inside the window", typeof tradeId === "string");
+  process.env.NEXT_PUBLIC_TRADE_WINDOW = "off";
 
   console.log(failures === 0 ? "\nAll checks passed" : `\n${failures} check(s) failed`);
   process.exit(failures === 0 ? 0 : 1);

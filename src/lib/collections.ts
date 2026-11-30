@@ -100,8 +100,13 @@ export function getCollectionConfig(slug: string) {
     : undefined;
 }
 
-/** The collection's trade window, or undefined if trades are always open. */
+/**
+ * The collection's trade window, or undefined if trades are always open.
+ * NEXT_PUBLIC_TRADE_WINDOW=off turns every window off (the local stack sets
+ * it, so trades can be accepted any day while developing and testing).
+ */
 export function collectionTradeWindow(slug: string): TradeWindow | undefined {
+  if (process.env.NEXT_PUBLIC_TRADE_WINDOW === "off") return undefined;
   const config: CollectionConfig | undefined = getCollectionConfig(slug);
   return config?.tradeWindow;
 }

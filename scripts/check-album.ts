@@ -30,8 +30,6 @@ if (!/@(127\.0\.0\.1|localhost):/.test(url)) {
   throw new Error("Refusing to run against a non-local database");
 }
 
-// A Saturday noon in Madrid: inside the weekend trade window.
-const OPEN = new Date("2026-12-05T11:00:00Z");
 
 const slug = "rumbo-a-egghead";
 let failures = 0;
@@ -142,7 +140,7 @@ async function main() {
   // Ana gives her 120; Marcos gives 7 and 45.
   const l1 = await publish(ana, "120");
   const n1 = await offer(l1.id, marcos, ["7", "45"]);
-  const t1 = await acceptOffer(ana, n1.id, OPEN);
+  const t1 = await acceptOffer(ana, n1.id);
   const anaAccepted = await getAlbum(ana, col.id);
   ok(
     "accepting does not touch the albums yet",
@@ -214,7 +212,7 @@ async function main() {
   // Laura has no album: her trade leaves it empty, Ana's still changes.
   const l2 = await publish(laura, "130");
   const n2 = await offer(l2.id, ana, ["7"]);
-  const t2 = await acceptOffer(laura, n2.id, OPEN);
+  const t2 = await acceptOffer(laura, n2.id);
   await setTradeExchanged(laura, t2, true);
   ok("a member without an album is left alone", Object.keys(await getAlbum(laura, col.id)).length === 0);
   ok("nothing is recorded for them", (await getAlbumTradeChanges(t2, laura)) === null);
@@ -224,7 +222,7 @@ async function main() {
   // --- cancelling before the hand-over
   const l3 = await publish(ana, "140");
   const n3 = await offer(l3.id, marcos, ["7"]);
-  const t3 = await acceptOffer(ana, n3.id, OPEN);
+  const t3 = await acceptOffer(ana, n3.id);
   const before3 = JSON.stringify(await getAlbum(ana, col.id));
   await rejects("someone outside the trade cannot cancel it", () => cancelTrade(laura, t3));
   await rejects("a handed-over trade cannot be cancelled", () => cancelTrade(ana, t1));
@@ -277,7 +275,7 @@ async function main() {
   const ana125 = await publish(ana, "125");
   const m170 = await publish(marcos, "170");
   const o170 = await offer(m170.id, ana, ["125"]);
-  await acceptOffer(marcos, o170.id, OPEN);
+  await acceptOffer(marcos, o170.id);
   ok("your last free copy given: its listing leaves the table", (await status(ana125.id)) === "withdrawn");
 
   // With 3 copies one repeat is still free: the listing stays.
@@ -285,7 +283,7 @@ async function main() {
   const ana126 = await publish(ana, "126");
   const m171 = await publish(marcos, "171");
   const o171 = await offer(m171.id, ana, ["126"]);
-  await acceptOffer(marcos, o171.id, OPEN);
+  await acceptOffer(marcos, o171.id);
   ok("a copy still free keeps its listing", (await status(ana126.id)) === "active");
 
   // The other way round: your listing goes, your offer giving the same card too.
@@ -299,7 +297,7 @@ async function main() {
     "the accept preview lists your offer that will be cancelled",
     preview127?.conflicts.some((c) => c.code === "172" && c.cards.includes("127")) === true,
   );
-  await acceptOffer(ana, fromLaura.id, OPEN);
+  await acceptOffer(ana, fromLaura.id);
   ok("giving your listed card cancels your offer giving it too", (await negStatus(o172.id)) === "cancelled");
 
   // Two copies listed but only one free: the other listing goes.
@@ -309,20 +307,20 @@ async function main() {
   const fromLaura128 = await offer(a.id, laura, ["6"]);
   const preview128 = await previewAccept(ana, fromLaura128.id);
   ok("the accept preview lists your listing that will leave", preview128?.released.includes("128") === true);
-  await acceptOffer(ana, fromLaura128.id, OPEN);
+  await acceptOffer(ana, fromLaura128.id);
   ok("the extra listing of the same card leaves the table", (await status(b.id)) === "withdrawn");
 
   // Without an album nothing is known: listings stay, the old offer rule holds.
   const l129a = await publish(laura, "129");
   const l129b = await publish(laura, "129");
   const fromMarcos = await offer(l129a.id, marcos, ["7"]);
-  await acceptOffer(laura, fromMarcos.id, OPEN);
+  await acceptOffer(laura, fromMarcos.id);
   ok("without an album your other listings stay", (await status(l129b.id)) === "active");
   const m174 = await publish(marcos, "174");
   const m175 = await publish(marcos, "175");
   const lo1 = await offer(m174.id, laura, ["130"]);
   const lo2 = await offer(m175.id, laura, ["130"]);
-  await acceptOffer(marcos, lo1.id, OPEN);
+  await acceptOffer(marcos, lo1.id);
   ok("without an album your other offers giving the card are cancelled", (await negStatus(lo2.id)) === "cancelled");
 
   console.log(failures === 0 ? "\nAll album checks passed." : `\n${failures} album check(s) failed.`);

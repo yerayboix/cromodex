@@ -10,3 +10,6 @@ export SUPABASE_SECRET_KEY="$LOCAL_SECRET_KEY"
 export DATABASE_URL="$LOCAL_DB_URL"
 export DIRECT_URL="$LOCAL_DB_URL"
 export APP_URL="http://localhost:${PORT:-3000}"
+# No trade window locally: accept trades any day of the week. The window
+# checks turn it back on for themselves.
+export NEXT_PUBLIC_TRADE_WINDOW=off

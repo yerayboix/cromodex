@@ -32,8 +32,6 @@ if (!/@(127\.0\.0\.1|localhost):/.test(url)) {
   throw new Error("Refusing to run against a non-local database");
 }
 
-// A Saturday noon in Madrid: inside the weekend trade window.
-const OPEN = new Date("2026-12-05T11:00:00Z");
 process.env.NOTIFICATIONS_CONSOLE = "1";
 // Keep the console quiet: the check reads the deliveries table instead.
 console.info = () => {};
@@ -129,7 +127,7 @@ async function main() {
   // --- accept: the other offer is cancelled
   await makeOffer({ userId: laura, slug, listingId: l.id, cards: ["4"] });
   n = await snapshot();
-  await acceptOffer(ana, neg.id, OPEN);
+  await acceptOffer(ana, neg.id);
   // Other checks leave albums behind, so a listing may also be released
   // (its own notice, checked below): leave those out here.
   const afterAccept = (await since(n)).filter((s) => !s.endsWith(":listing.released"));
@@ -186,7 +184,7 @@ async function main() {
     .from(negotiations)
     .where(and(eq(negotiations.listingId, l177.id), eq(negotiations.status, "open")));
   n = await snapshot();
-  await acceptOffer(laura, o177.id, OPEN);
+  await acceptOffer(laura, o177.id);
   ok(
     "the owner of a freed listing is told",
     (await since(n)).includes("marcos:listing.released"),
@@ -195,6 +193,7 @@ async function main() {
   while ((await deliver()) > 0);
 
   // --- trade window opening (Saturday 00:00 Madrid for this collection)
+  process.env.NEXT_PUBLIC_TRADE_WINDOW = "on"; // off on the local stack
   await db
     .delete(events)
     .where(and(eq(events.type, WINDOW_OPENED), sql`${events.payload}->>'slug' = ${slug}`));
@@ -234,6 +233,8 @@ async function main() {
     opened.every((d) => d.userId === marcos || d.userId === ana || d.userId === laura),
   );
   while ((await deliver()) > 0);
+
+  process.env.NEXT_PUBLIC_TRADE_WINDOW = "off";
 
   // Leave the wanted lists as they were.
   for (const u of [ana, marcos, laura]) await removeWanted(u, col.id, "F27");
