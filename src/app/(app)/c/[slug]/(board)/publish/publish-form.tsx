@@ -15,8 +15,8 @@ import { publishAction } from "@/app/(app)/c/[slug]/actions";
 
 const MAX_COPIES = 10;
 
-export function PublishForm({ slug }: { slug: string }) {
-  const input = useCodeInput(slug);
+export function PublishForm({ slug, initialCode = "" }: { slug: string; initialCode?: string }) {
+  const input = useCodeInput(slug, initialCode);
   const keypad = useKeypad();
   const [copies, setCopies] = useState(1);
   const [state, action, pending] = useActionState(publishAction.bind(null, slug), {});

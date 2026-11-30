@@ -210,6 +210,33 @@ export const wanted = app
   )
   .enableRLS();
 
+// ---------------------------------------------------------------- album
+
+/**
+ * Each member's private record of the cards they own, typed by hand.
+ * One row per card owned; `copies` counts repeats too. Never shown to
+ * anyone else and never touched by trades.
+ */
+export const albumEntries = app
+  .table(
+    "album_entries",
+    {
+      userId: uuid()
+        .notNull()
+        .references(() => profiles.id, { onDelete: "cascade" }),
+      collectionId: uuid()
+        .notNull()
+        .references(() => collections.id),
+      cardCode: text().notNull(),
+      copies: integer().notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.userId, t.collectionId, t.cardCode] }),
+      check("album_entries_copies_check", sql`${t.copies} between 1 and 99`),
+    ],
+  )
+  .enableRLS();
+
 // --------------------------------------------------------------- events
 
 /** Outbox: every mutation inserts here in the same transaction. */

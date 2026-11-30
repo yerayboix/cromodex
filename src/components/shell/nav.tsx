@@ -1,19 +1,20 @@
 "use client";
 
 import { cn } from "cn";
-import { Bookmark, Search } from "lucide-react";
+import { BookOpen, Bookmark, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { BoardIcon, TradesIcon } from "@/components/icons";
 import { paths } from "@/lib/paths";
 
-type Section = "board" | "trades" | "wanted" | "log";
+type Section = "board" | "trades" | "album" | "wanted" | "log";
 
 function sectionOf(pathname: string, slug: string): Section | null {
   const base = paths.board(slug);
   if (pathname === base) return "board";
   if (pathname.startsWith(paths.myTrades(slug))) return "trades";
+  if (pathname.startsWith(paths.album(slug))) return "album";
   if (pathname.startsWith(paths.wanted(slug))) return "wanted";
   if (pathname.startsWith(paths.log(slug))) return "log";
   return null;
@@ -22,6 +23,7 @@ function sectionOf(pathname: string, slug: string): Section | null {
 const ITEMS = [
   { key: "board", label: "Mesa", href: paths.board, Icon: BoardIcon },
   { key: "trades", label: "Mis tratos", href: paths.myTrades, Icon: TradesIcon },
+  { key: "album", label: "Álbum", href: paths.album, Icon: BookOpen },
   { key: "wanted", label: "Buscadas", href: paths.wanted, Icon: Search },
   { key: "log", label: "Registro", href: paths.log, Icon: Bookmark },
 ] as const;
@@ -63,7 +65,7 @@ export function BottomNav({ slug, badge }: { slug: string; badge: React.ReactNod
   return (
     <nav
       aria-label="Secciones"
-      className="fixed inset-x-0 bottom-0 z-20 grid h-[76px] grid-cols-4 bg-nav px-2 pt-2 pb-3.5 lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 grid h-[76px] grid-cols-5 bg-nav px-1 pt-2 pb-3.5 lg:hidden"
     >
       {ITEMS.map(({ key, label, href, Icon }) => (
         <Link

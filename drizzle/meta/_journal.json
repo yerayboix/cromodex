@@ -29,6 +29,13 @@
       "when": 1795807938414,
       "tag": "0003_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796048568939,
+      "tag": "0004_album",
+      "breakpoints": true
     }
   ]
 }

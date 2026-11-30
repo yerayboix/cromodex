@@ -25,8 +25,10 @@ export function useKeypad() {
 }
 
 /** A typed code with its validation, shared by every code input. */
-export function useCodeInput(slug: string) {
-  const [value, setValue] = useState("");
+export function useCodeInput(slug: string, initial = "") {
+  const [value, setValue] = useState(() =>
+    initial.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 4),
+  );
   const [error, setError] = useState<string | null>(null);
   return {
     value,

@@ -64,6 +64,14 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 - Each user keeps a list of the **codes they are looking for**.
 - Everyone sees the **aggregated list** (e.g. *"F7 — wanted by 2"*), without knowing who wants it.
 
+## 7b. My album (private)
+
+- Each user keeps a **private record of the cards they own** and how many copies, typed by hand.
+- Nobody else sees it, not even aggregated. It is never updated by trades: the user keeps it.
+- The album shows every card of the collection; missing ones are empty slots. Filters: all, missing, repeats.
+- *Registrar sobre*: type the codes of a pack (up to 10 at once) and save them together; each one says whether it is new or a repeat.
+- Tapping a card sets its copies (0 removes it). A card with repeats links to *Publicar carta* with the code filled in.
+
 ## 8. Notifications (later phase)
 
 - Out of the initial scope. Candidate: a Telegram channel or bot.
@@ -71,7 +79,7 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 
 ## 9. Out of scope (for now)
 
-- Personal collection management (have / missing / duplicates).
+- Syncing the album with trades (it stays manual on purpose).
 - Sticker photos.
 - Statistics.
 - Chat or text messages.

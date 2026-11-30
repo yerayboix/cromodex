@@ -6,6 +6,7 @@ import { after } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { paths } from "@/lib/paths";
+import { addPack, setCopies } from "@/server/album";
 import { getCollection } from "@/server/collections";
 import { TradeError } from "@/server/errors";
 import { dispatchNotifications } from "@/server/notifications/dispatch";
@@ -158,4 +159,35 @@ export async function removeWantedAction(slug: string, code: string): Promise<vo
   const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
   await removeWanted(user.id, collection.id, code);
   revalidatePath("/c/[slug]", "layout");
+}
+
+// Album: private and outside trading, so no outbox events or notifications.
+
+async function albumAttempt(fn: () => Promise<unknown>): Promise<ActionState> {
+  try {
+    await fn();
+    revalidatePath("/c/[slug]/album", "page");
+    return {};
+  } catch (e) {
+    if (e instanceof TradeError) return { error: e.message };
+    throw e;
+  }
+}
+
+export async function addPackAction(slug: string, codes: string[]): Promise<ActionState> {
+  const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
+  return albumAttempt(() =>
+    addPack(user.id, collection.id, slug, Array.isArray(codes) ? codes.map(String) : []),
+  );
+}
+
+export async function setCopiesAction(
+  slug: string,
+  code: string,
+  copies: number,
+): Promise<ActionState> {
+  const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
+  return albumAttempt(() =>
+    setCopies(user.id, collection.id, slug, String(code), Number(copies)),
+  );
 }

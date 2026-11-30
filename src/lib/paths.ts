@@ -2,7 +2,8 @@
 export const paths = {
   board: (slug: string) => `/c/${slug}`,
   missing: (slug: string) => `/c/${slug}?filter=missing`,
-  publish: (slug: string) => `/c/${slug}/publish`,
+  publish: (slug: string, code?: string) =>
+    code ? `/c/${slug}/publish?code=${encodeURIComponent(code)}` : `/c/${slug}/publish`,
   card: (slug: string, listingId: string) => `/c/${slug}/cards/${listingId}`,
   offer: (slug: string, listingId: string) => `/c/${slug}/cards/${listingId}/offer`,
   counter: (slug: string, listingId: string, negotiationId: string) =>
@@ -11,6 +12,9 @@ export const paths = {
   myTrades: (slug: string) => `/c/${slug}/trades`,
   wanted: (slug: string) => `/c/${slug}/wanted`,
   log: (slug: string) => `/c/${slug}/log`,
+  album: (slug: string) => `/c/${slug}/album`,
+  albumFilter: (slug: string, filter: "missing" | "repeats") =>
+    `/c/${slug}/album?filter=${filter}`,
   setPassword: "/set-password",
   welcome: "/set-password?welcome=1",
   expiredLink: "/login?link=expired",

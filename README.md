@@ -69,6 +69,9 @@ per collection, so more can be added without structural changes.
 - **Mis tratos, Buscadas, Registro** — your open negotiations by whose turn it is,
   your wanted list (and how many people want each card, never who), and the
   public log of closed trades.
+- **Mi álbum** — a private record of the cards you own: every card of the
+  collection as a slot, filled in as you register them. Type a whole pack at
+  once and see which cards are new and which are repeats. Only you see it.
 - **Notifications** — Telegram messages when it is your turn, a deal closes or a
   card you want reaches the table. Pluggable: other channels can be added.
 - **Invitations** — members are invited by email from Supabase and choose their
@@ -237,7 +240,7 @@ npm run dev              # http://localhost:3000
 | `npm run local:migrate` | Apply migrations to the local stack |
 | `npm run local:seed` | Create the local test users |
 | `npm run local:dev` | Dev server against the local stack |
-| `npm run local:check` | Business-rule, notification and Telegram checks (local stack) |
+| `npm run local:check` | Business-rule, notification, Telegram and album checks (local stack) |
 | `npm run telegram:poll` | Local: read a **test** bot's messages without a public URL |
 | `npm run telegram:webhook` | Production: point the bot's webhook at `APP_URL` |
 | `npm run docker:up` / `docker:down` | Build and run the production image locally |
@@ -297,6 +300,7 @@ src/
 │   │   │   ├── cards/[id]/      # card panel, offer and counter composers
 │   │   │   └── publish/
 │   │   ├── trades/              # Mis tratos, and a closed trade
+│   │   ├── album/               # Mi álbum (private)
 │   │   ├── wanted/              # Buscadas
 │   │   ├── log/                 # Registro
 │   │   └── actions.ts           # Server Actions of a collection

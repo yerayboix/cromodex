@@ -73,6 +73,8 @@ trades           (id uuid, negotiation_id, listing_id (unique),
 
 wanted           (user_id, collection_id, card_code)                  -- composite PK
 
+album_entries    (user_id, collection_id, card_code, copies 1..99)    -- composite PK, private
+
 events           (id uuid, type, payload jsonb, created_at, dispatched_at)   -- outbox
 ```
 
@@ -131,6 +133,7 @@ COMMIT
   - the negotiation's `alias`.
 - Names only come from `trades` (the accepted-trades log).
 - Wanted list: aggregates only (`code`, `count`), never who.
+- Album (`src/server/album.ts`): every query filters by the caller's own `user_id`; there is no aggregate or shared view of it.
 - **Anonymity test**: walks the server responses and fails if another user's `user_id` appears.
 
 ## 8. Events and notifications
