@@ -36,7 +36,7 @@ export type Notification =
       cards: string[];
     }
   | {
-      kind: "trade.done";
+      kind: "trade.done" | "trade.cancelled";
       userId: string;
       role: Party;
       slug: string;

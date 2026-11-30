@@ -20,8 +20,9 @@ import {
   type TradeView,
 } from "@/server/queries";
 
-import { setTradeExchangedAction } from "../actions";
+import { cancelTradeAction, setTradeExchangedAction } from "../actions";
 import { ExchangeToggle } from "./exchange-toggle";
+import { tradeSides } from "./trade-status";
 
 export const metadata: Metadata = { title: "Mis tratos" };
 
@@ -65,9 +66,10 @@ async function MyTradesContent({
     );
   }
 
-  // Hand-overs still to do first, then the done ones.
-  const toHandOver = closed.filter((t) => !t.exchangedAt);
+  // Hand-overs still to do first, then the done ones, then the cancelled.
+  const toHandOver = closed.filter((t) => !t.exchangedAt && !t.cancelledAt);
   const handedOver = closed.filter((t) => t.exchangedAt);
+  const cancelled = closed.filter((t) => t.cancelledAt);
 
   return (
     <div className="flex flex-col gap-6 lg:gap-9">
@@ -104,11 +106,11 @@ async function MyTradesContent({
             <p className="text-[13px] text-muted-table lg:text-sm">
               {toHandOver.length === 0
                 ? "Ya os habéis dado todas las cartas."
-                : `${toHandOver.length === 1 ? "Falta 1 entrega" : `Faltan ${toHandOver.length} entregas`}. Márcalo cuando os deis las cartas; vale con que lo marque uno de los dos.`}
+                : `${toHandOver.length === 1 ? "Falta 1 entrega" : `Faltan ${toHandOver.length} entregas`}. Tu álbum se actualiza cuando marcáis las cartas como entregadas; vale con que lo marque uno de los dos.`}
             </p>
           </div>
           <ul className="grid gap-1.5 lg:grid-cols-2 lg:gap-2.5">
-            {[...toHandOver, ...handedOver].map((t) => (
+            {[...toHandOver, ...handedOver, ...cancelled].map((t) => (
               <ClosedRow key={t.id} slug={slug} trade={t} />
             ))}
           </ul>
@@ -119,33 +121,38 @@ async function MyTradesContent({
 }
 
 function ClosedRow({ slug, trade: t }: { slug: string; trade: TradeView }) {
-  const iAmOwner = t.myRole === "owner";
-  const otherName = iAmOwner ? t.offererName : t.ownerName;
-  const gave = iAmOwner ? [t.ownerCard] : t.offererCards;
-  const got = iAmOwner ? t.offererCards : [t.ownerCard];
-  const markedBy =
-    t.exchangedBy === null ? null : t.exchangedBy === t.myRole ? "tú" : otherName;
+  const sides = tradeSides(t);
+  const { give: gave, receive: got } = sides;
   return (
     <li
       className={cn(
         "flex flex-col gap-2.5 rounded-xl border px-3 py-2.5 text-ink lg:px-3.5 lg:py-3",
-        t.exchangedAt ? "border-line bg-panel-2" : "border-line bg-parchment",
+        sides.status === "cancelled"
+          ? "border-dashed border-field bg-panel-2/70"
+          : sides.status === "exchanged"
+            ? "border-line bg-panel-2"
+            : "border-line bg-parchment",
       )}
     >
-      <Link href={paths.trade(slug, t.id)} className="flex items-center gap-3">
+      <Link
+        href={paths.trade(slug, t.id)}
+        className={cn("flex items-center gap-3", sides.status === "cancelled" && "opacity-60")}
+      >
         <MiniCard code={got[0]} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[15px] font-extrabold">Con {otherName}</span>
+          <span className="text-[15px] font-extrabold">Con {sides.otherName}</span>
           <span className="truncate text-[13px] text-muted-ink">
-            Das {joinCodes(gave)}, recibes {joinCodes(got)}
+            {sides.status === "cancelled"
+              ? `Ibas a dar ${joinCodes(gave)} por ${joinCodes(got)}`
+              : `Das ${joinCodes(gave)}, recibes ${joinCodes(got)}${sides.status === "pending" ? " (en camino)" : ""}`}
           </span>
         </span>
         <ChevronRight className="size-[18px] shrink-0 text-muted-ink" strokeWidth={2.4} />
       </Link>
       <ExchangeToggle
-        exchanged={t.exchangedAt !== null}
-        markedBy={markedBy}
+        {...sides}
         setExchanged={setTradeExchangedAction.bind(null, t.id)}
+        cancel={cancelTradeAction.bind(null, t.id)}
       />
     </li>
   );

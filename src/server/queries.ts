@@ -1,10 +1,11 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
 import {
+  albumEntries,
   listings,
   negotiations,
   profiles,
@@ -12,6 +13,7 @@ import {
   trades,
   wanted,
 } from "@/db/schema";
+import type { CardStock } from "@/lib/card-stock";
 import { cardSortIndex } from "@/lib/collections";
 
 import { isUuid } from "./ids";
@@ -399,6 +401,9 @@ export type TradeView = {
   /** When the cards were handed over, and which side marked it. */
   exchangedAt: Date | null;
   exchangedBy: Party | null;
+  /** When it was called off before the hand-over, and by which side. */
+  cancelledAt: Date | null;
+  cancelledBy: Party | null;
 };
 
 const ownerProfile = alias(profiles, "owner_profile");
@@ -417,6 +422,8 @@ function tradeSelect() {
       acceptedAt: trades.acceptedAt,
       exchangedAt: trades.exchangedAt,
       exchangedBy: trades.exchangedBy,
+      cancelledAt: trades.cancelledAt,
+      cancelledBy: trades.cancelledBy,
     })
     .from(trades)
     .innerJoin(listings, eq(listings.id, trades.listingId))
@@ -440,7 +447,64 @@ function toTradeView(r: TradeRow, viewerId: string): TradeView {
     // A side, never the user id.
     exchangedBy:
       r.exchangedBy === null ? null : r.exchangedBy === r.ownerId ? "owner" : "offerer",
+    cancelledAt: r.cancelledAt,
+    cancelledBy:
+      r.cancelledBy === null ? null : r.cancelledBy === r.ownerId ? "owner" : "offerer",
   };
+}
+
+/**
+ * Per card code, the viewer's own album copies, commitments and listings,
+ * for the album and the publish and offer warnings. Only the viewer's rows.
+ */
+export async function getCardStock(
+  collectionId: string,
+  viewerId: string,
+): Promise<Record<string, CardStock>> {
+  const db = getDb();
+  const [album, pending, mine] = await Promise.all([
+    db
+      .select({ code: albumEntries.cardCode, copies: albumEntries.copies })
+      .from(albumEntries)
+      .where(and(eq(albumEntries.userId, viewerId), eq(albumEntries.collectionId, collectionId))),
+    db
+      .select({
+        ownerId: trades.ownerId,
+        ownerCard: trades.ownerCard,
+        offererCards: trades.offererCards,
+      })
+      .from(trades)
+      .innerJoin(listings, eq(listings.id, trades.listingId))
+      .where(
+        and(
+          eq(listings.collectionId, collectionId),
+          or(eq(trades.ownerId, viewerId), eq(trades.offererId, viewerId)),
+          isNull(trades.exchangedAt),
+          isNull(trades.cancelledAt),
+        ),
+      ),
+    db
+      .select({ code: listings.cardCode })
+      .from(listings)
+      .where(
+        and(
+          eq(listings.collectionId, collectionId),
+          eq(listings.ownerId, viewerId),
+          eq(listings.status, "active"),
+        ),
+      ),
+  ]);
+  const stock: Record<string, CardStock> = {};
+  const at = (code: string) =>
+    (stock[code] ??= { copies: 0, committed: 0, incoming: 0, listed: 0 });
+  for (const a of album) at(a.code).copies = a.copies;
+  for (const t of pending) {
+    const iAmOwner = t.ownerId === viewerId;
+    for (const code of iAmOwner ? [t.ownerCard] : t.offererCards) at(code).committed++;
+    for (const code of iAmOwner ? t.offererCards : [t.ownerCard]) at(code).incoming++;
+  }
+  for (const l of mine) at(l.code).listed++;
+  return stock;
 }
 
 /** The viewer's own accepted trades, newest first (for Mis tratos). */

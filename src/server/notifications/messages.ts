@@ -57,6 +57,15 @@ export function renderMessage(n: Notification): Message {
             : `Has cambiado ${list(n.offererCards.map((c) => `tu ${c}`))} por el ${n.ownerCard} de ${n.otherName}.`,
         url: base + paths.trade(n.slug, n.tradeId),
       };
+    case "trade.cancelled":
+      return {
+        title: `${n.otherName} ha cancelado el trato`,
+        body:
+          n.role === "owner"
+            ? `Ya no cambiáis tu ${n.ownerCard} por ${list(n.offererCards.map((c) => `el ${c}`))}. Tu ${n.ownerCard} vuelve a la mesa.`
+            : `Ya no cambiáis ${list(n.offererCards.map((c) => `tu ${c}`))} por el ${n.ownerCard}.`,
+        url: base + paths.trade(n.slug, n.tradeId),
+      };
     case "offer.closed":
       return n.role === "owner"
         ? {

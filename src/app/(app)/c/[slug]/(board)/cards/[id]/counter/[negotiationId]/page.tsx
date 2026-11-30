@@ -6,7 +6,7 @@ import { joinCodes } from "@/components/card-utils";
 import { getCurrentUser } from "@/lib/auth";
 import { paths } from "@/lib/paths";
 import { getCollection } from "@/server/collections";
-import { getListing } from "@/server/queries";
+import { getCardStock, getListing } from "@/server/queries";
 
 import { counterOfferAction } from "@/app/(app)/c/[slug]/actions";
 import { CardComposer } from "../../card-composer";
@@ -27,7 +27,10 @@ export default function CounterPage({ params }: Props) {
 async function Counter({ params }: { params: Props["params"] }) {
   const { slug, id, negotiationId } = await params;
   const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
-  const listing = await getListing(id, collection.id, user.id);
+  const [listing, stock] = await Promise.all([
+    getListing(id, collection.id, user.id),
+    getCardStock(collection.id, user.id),
+  ]);
   if (!listing) notFound();
   const negotiation = listing.negotiations.find((n) => n.id === negotiationId);
   // Closed meanwhile, or not your turn: the card page explains the state.
@@ -55,6 +58,7 @@ async function Counter({ params }: { params: Props["params"] }) {
       fieldLabel={asOwner ? "Pedir otra carta" : "Añadir una carta"}
       submitLabel="Enviar contraoferta"
       action={counterOfferAction.bind(null, slug, id, negotiationId)}
+      stock={stock}
     />
   );
 }

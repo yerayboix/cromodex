@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { frameClass } from "@/components/card-utils";
+import { StockNotice } from "@/components/stock-notice";
+import { type CardStock, stockWarning } from "@/lib/card-stock";
 import { BigCard } from "@/components/cards";
 import { Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
 import { btnGhost, btnGold, field } from "@/components/ui-classes";
@@ -16,7 +18,16 @@ import { publishAction } from "@/app/(app)/c/[slug]/actions";
 
 const MAX_COPIES = 10;
 
-export function PublishForm({ slug, initialCode = "" }: { slug: string; initialCode?: string }) {
+export function PublishForm({
+  slug,
+  initialCode = "",
+  stock = {},
+}: {
+  slug: string;
+  initialCode?: string;
+  /** Your album and trades, to warn when you publish cards you cannot spare. */
+  stock?: Record<string, CardStock>;
+}) {
   const input = useCodeInput(slug, initialCode);
   const keypad = useKeypad();
   const [copies, setCopies] = useState(1);
@@ -25,7 +36,12 @@ export function PublishForm({ slug, initialCode = "" }: { slug: string; initialC
   const code = normalizeCardCode(input.value);
   const valid = input.value !== "" && cardCodeError(slug, input.value) === null;
   const problem = input.value && !valid ? cardCodeError(slug, input.value) : null;
-  const publishLabel = copies === 1 ? "Publicar carta" : `Publicar ${copies} cartas`;
+  const warning = valid ? stockWarning(stock, code, copies) : null;
+  const publishLabel = warning
+    ? "Publicar igualmente"
+    : copies === 1
+      ? "Publicar carta"
+      : `Publicar ${copies} cartas`;
 
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
@@ -156,6 +172,8 @@ export function PublishForm({ slug, initialCode = "" }: { slug: string; initialC
           </div>
           <input type="hidden" name="copies" value={copies} />
         </div>
+
+        {warning && <StockNotice warning={warning} />}
 
         {state.error && (
           <p role="alert" className="text-sm text-danger">

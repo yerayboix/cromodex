@@ -50,6 +50,13 @@
       "when": 1796055486031,
       "tag": "0006_trade_exchanged",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796066905747,
+      "tag": "0007_trade_cancelled",
+      "breakpoints": true
     }
   ]
 }

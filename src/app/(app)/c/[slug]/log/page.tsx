@@ -66,6 +66,7 @@ function TradeRow({ trade: t }: { trade: TradeView }) {
       className={cn(
         "grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[14px] px-3.5 py-3 text-ink lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_64px] lg:gap-4.5 lg:px-5 lg:py-3.5",
         t.myRole ? "border-2 border-gold bg-panel" : "bg-parchment",
+        t.cancelledAt && "border-dashed opacity-65",
       )}
     >
       <div className="flex flex-col items-start gap-1.5 lg:flex-row lg:items-center lg:gap-3">
@@ -85,9 +86,14 @@ function TradeRow({ trade: t }: { trade: TradeView }) {
       </div>
       <time
         dateTime={t.acceptedAt.toISOString()}
-        className="col-span-full text-xs text-muted-ink lg:col-span-1 lg:text-right lg:text-[13px]"
+        className="col-span-full flex flex-wrap items-center gap-2 text-xs text-muted-ink lg:col-span-1 lg:flex-col lg:items-end lg:gap-1 lg:text-right lg:text-[13px]"
       >
         {timeLabel(t.acceptedAt)}
+        {t.cancelledAt && (
+          <span className="rounded-full bg-line px-2 py-0.5 text-[11px] font-extrabold text-ink">
+            Cancelado
+          </span>
+        )}
       </time>
     </li>
   );

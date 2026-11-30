@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCollectionConfig } from "@/lib/collections";
 import { getAlbum } from "@/server/album";
 import { getCollection } from "@/server/collections";
+import { getCardStock } from "@/server/queries";
 
 import { addPackAction, setCopiesAction } from "../actions";
 import { Album, AlbumSkeleton } from "./album-client";
@@ -27,7 +28,10 @@ export default function AlbumPage({ params }: PageProps<"/c/[slug]/album">) {
 async function AlbumContent({ params }: { params: PageProps<"/c/[slug]/album">["params"] }) {
   const { slug } = await params;
   const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
-  const copies = await getAlbum(user.id, collection.id);
+  const [copies, stock] = await Promise.all([
+    getAlbum(user.id, collection.id),
+    getCardStock(collection.id, user.id),
+  ]);
   const codes = getCollectionConfig(slug)?.codes ?? [];
 
   return (
@@ -35,6 +39,7 @@ async function AlbumContent({ params }: { params: PageProps<"/c/[slug]/album">["
       slug={slug}
       codes={[...codes]}
       copies={copies}
+      stock={stock}
       addPack={addPackAction.bind(null, slug)}
       setCopies={setCopiesAction.bind(null, slug)}
     />

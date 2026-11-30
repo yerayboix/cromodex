@@ -12,6 +12,7 @@ import { TradeError } from "@/server/errors";
 import { dispatchNotifications } from "@/server/notifications/dispatch";
 import {
   acceptOffer,
+  cancelTrade,
   counterOffer,
   makeOffer,
   publishListings,
@@ -150,6 +151,12 @@ export async function setTradeExchangedAction(
 ): Promise<ActionState> {
   const user = await getCurrentUser();
   return (await attempt(() => setTradeExchanged(user.id, tradeId, exchanged === true))) ?? {};
+}
+
+/** Calls off an accepted trade before the hand-over. */
+export async function cancelTradeAction(tradeId: string): Promise<ActionState> {
+  const user = await getCurrentUser();
+  return (await attempt(() => cancelTrade(user.id, tradeId))) ?? {};
 }
 
 export async function addWantedAction(

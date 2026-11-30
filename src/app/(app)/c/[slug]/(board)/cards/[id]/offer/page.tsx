@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { paths } from "@/lib/paths";
 import { getCollection } from "@/server/collections";
-import { getListing } from "@/server/queries";
+import { getCardStock, getListing } from "@/server/queries";
 
 import { makeOfferAction } from "@/app/(app)/c/[slug]/actions";
 import { CardComposer } from "../card-composer";
@@ -28,7 +28,10 @@ async function Offer({
 }) {
   const { slug, id } = await params;
   const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
-  const listing = await getListing(id, collection.id, user.id);
+  const [listing, stock] = await Promise.all([
+    getListing(id, collection.id, user.id),
+    getCardStock(collection.id, user.id),
+  ]);
   if (!listing) notFound();
   // Your own card or one that left the table: back to the card page.
   if (listing.isMine || listing.status !== "active") redirect(paths.card(slug, id));
@@ -44,6 +47,7 @@ async function Offer({
       fieldLabel="Añadir una carta"
       submitLabel="Enviar oferta"
       action={makeOfferAction.bind(null, slug, id)}
+      stock={stock}
     />
   );
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { cn } from "cn";
-import { Lock, Minus, Plus, Puzzle, X } from "lucide-react";
+import { Clock, Lock, Minus, Plus, Puzzle, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useOptimistic, useState, useTransition } from "react";
+import { createContext, use, useOptimistic, useState, useTransition } from "react";
 
 import {
   emptySlotClass,
@@ -26,12 +26,21 @@ import {
   isSpecialCode,
   setName,
 } from "@/lib/collections";
+import { type CardStock, NO_STOCK, freeRepeats } from "@/lib/card-stock";
 import { paths } from "@/lib/paths";
 
 import type { ActionState } from "../actions";
 
 type Copies = Record<string, number>;
-type Filter = "all" | "missing" | "repeats";
+type Filter = "all" | "missing" | "repeats" | "incoming" | "committed";
+
+/** Your cards in trades not handed over yet, and on the table. */
+type Pending = Pick<CardStock, "committed" | "incoming" | "listed">;
+const PendingContext = createContext<Record<string, Pending>>({});
+
+function usePending(code: string): Pending {
+  return use(PendingContext)[code] ?? NO_STOCK;
+}
 
 /** Cards saved at once (mirrors MAX_PACK on the server). */
 const MAX_PACK = 10;
@@ -46,12 +55,14 @@ export function Album({
   slug,
   codes,
   copies: saved,
+  stock,
   addPack,
   setCopies,
 }: {
   slug: string;
   codes: string[];
   copies: Copies;
+  stock: Record<string, Pending>;
   addPack: (codes: string[]) => Promise<ActionState>;
   setCopies: (code: string, copies: number) => Promise<ActionState>;
 }) {
@@ -70,16 +81,27 @@ export function Album({
 
   const filterParam = useSearchParams().get("filter");
   const filter: Filter =
-    filterParam === "missing" || filterParam === "repeats" ? filterParam : "all";
+    filterParam === "missing" ||
+    filterParam === "repeats" ||
+    filterParam === "incoming" ||
+    filterParam === "committed"
+      ? filterParam
+      : "all";
 
   const owned = codes.filter((c) => copies[c]).length;
   const missing = codes.length - owned;
   const repeats = codes.reduce((sum, c) => sum + Math.max(0, (copies[c] ?? 0) - 1), 0);
   const pct = codes.length ? (owned / codes.length) * 100 : 0;
+  const incoming = codes.filter((c) => (stock[c]?.incoming ?? 0) > 0).length;
+  const committed = codes.filter((c) => (stock[c]?.committed ?? 0) > 0).length;
 
-  const visible = codes.filter((c) =>
-    filter === "missing" ? !copies[c] : filter === "repeats" ? (copies[c] ?? 0) > 1 : true,
-  );
+  const visible = codes.filter((c) => {
+    if (filter === "missing") return !copies[c];
+    if (filter === "repeats") return (copies[c] ?? 0) > 1;
+    if (filter === "incoming") return (stock[c]?.incoming ?? 0) > 0;
+    if (filter === "committed") return (stock[c]?.committed ?? 0) > 0;
+    return true;
+  });
   const regular = visible.filter((c) => !isSpecialCode(c));
   const specials = visible.filter(isSpecialCode);
 
@@ -107,6 +129,7 @@ export function Album({
   };
 
   return (
+    <PendingContext value={stock}>
     <div className="relative flex flex-col gap-5 px-4 pt-4.5 lg:flex-row lg:items-start lg:gap-8 lg:px-9 lg:pt-7.5">
       <div className="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5">
         <header className="flex flex-col gap-3 px-0.5 lg:gap-3.5 lg:px-0">
@@ -173,6 +196,18 @@ export function Album({
             <FilterLink href={paths.albumFilter(slug, "repeats")} active={filter === "repeats"}>
               Repetidas {repeats}
             </FilterLink>
+            {(incoming > 0 || filter === "incoming") && (
+              <FilterLink href={paths.albumFilter(slug, "incoming")} active={filter === "incoming"}>
+                <Clock aria-hidden="true" className="mr-1.5 size-3.5" strokeWidth={2.6} />
+                En camino {incoming}
+              </FilterLink>
+            )}
+            {(committed > 0 || filter === "committed") && (
+              <FilterLink href={paths.albumFilter(slug, "committed")} active={filter === "committed"}>
+                <Lock aria-hidden="true" className="mr-1.5 size-3.5" strokeWidth={2.6} />
+                Comprometidas {committed}
+              </FilterLink>
+            )}
           </nav>
         </header>
 
@@ -193,7 +228,11 @@ export function Album({
           <p className="px-0.5 py-8 text-[15px] text-muted-table">
             {filter === "missing"
               ? "No te falta ninguna. ¡Álbum completo!"
-              : "Todavía no tienes repetidas."}
+              : filter === "incoming"
+                ? "No tienes cartas en camino."
+                : filter === "committed"
+                  ? "No tienes cartas comprometidas en tratos."
+                  : "Todavía no tienes repetidas."}
           </p>
         ) : (
           <>
@@ -262,6 +301,7 @@ export function Album({
         )}
       </Modal>
     </div>
+    </PendingContext>
   );
 }
 
@@ -420,11 +460,18 @@ function Slot({
   const info = cardInfo(slug, code);
   const face = faceLook(info, "bg-parchment");
   const kind = kindWords(info).filter((w) => !w.startsWith("pieza"));
+  const pending = usePending(code);
+  const onTheWay = !owned && pending.incoming > 0;
+  const committed = owned && pending.committed > 0;
+  const status = [
+    onTheWay ? "en camino" : null,
+    committed ? `${pending.committed} comprometida${pending.committed > 1 ? "s" : ""}` : null,
+  ].filter(Boolean);
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={slotLabel(code, count, kind)}
+      aria-label={[slotLabel(code, count, kind), ...status].join(", ")}
       aria-haspopup="dialog"
       className={cn(
         "relative block w-full rounded-md p-0.5 transition-transform active:scale-95 motion-reduce:transition-none",
@@ -432,7 +479,11 @@ function Slot({
           ? frameClass(info, "bg-wood")
           : cn(
               "outline-[1.5px] -outline-offset-[1.5px] outline-dashed",
-              inSet ? "outline-gold/55 hover:outline-gold" : emptySlotClass(info),
+              onTheWay
+                ? "outline-[#8fd3b8] hover:outline-[#cfefe2]"
+                : inSet
+                  ? "outline-gold/55 hover:outline-gold"
+                  : emptySlotClass(info),
             ),
       )}
       style={frameDelay(code)}
@@ -441,16 +492,26 @@ function Slot({
         className={cn(
           "flex h-[66px] items-end justify-center rounded pb-1.5 font-display text-base leading-none lg:h-[72px] lg:text-[17px]",
           owned
-            ? cn("text-ink", face.className)
-            : cn(
-                "bg-table-deep/55",
-                inSet ? "text-[#e9c46a]" : emptySlotText(info),
-              ),
+            ? cn("text-ink", face.className, committed && "shadow-[inset_0_-6px_0_#e9c46a]")
+            : onTheWay
+              ? "bg-ok/20 text-[#cfefe2]"
+              : cn("bg-table-deep/55", inSet ? "text-[#e9c46a]" : emptySlotText(info)),
         )}
         style={owned ? face.style : undefined}
       >
         {code}
       </span>
+      {(onTheWay || committed) && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute -bottom-2 left-1/2 flex h-[17px] -translate-x-1/2 items-center gap-0.5 rounded-full border-2 border-table px-1.5 text-[9px] font-extrabold whitespace-nowrap lg:text-[10px]",
+            onTheWay ? "bg-ok text-white" : "bg-[#f7de8a] text-[#6b3d06]",
+          )}
+        >
+          {onTheWay ? "En camino" : pending.committed > 1 ? `${pending.committed} compr.` : "Comprom."}
+        </span>
+      )}
       {count > 1 && (
         <span
           aria-hidden="true"
@@ -479,7 +540,9 @@ function CardSheet({
   onClose: () => void;
   copies: Copies;
 }) {
-  const repeats = Math.max(0, count - 1);
+  const pending = usePending(code);
+  // Repeats you can still trade: not committed in a trade nor on the table.
+  const repeats = freeRepeats(count, pending);
   const info = cardInfo(slug, code);
   const setHave = info.piece ? info.piece.set.codes.filter((c) => copies[c]).length : 0;
   return (
@@ -492,14 +555,15 @@ function CardSheet({
             El {code}
           </h2>
           {count === 0 ? (
-            <p className="text-[15px] font-bold text-muted-ink">Te falta</p>
+            <p className="text-[15px] font-bold text-muted-ink">
+              {pending.incoming > 0 ? "En camino" : "Te falta"}
+            </p>
           ) : (
             <>
               <p className="text-[15px] font-bold text-ok">Pegada en tu álbum</p>
               <p className="text-sm text-muted-ink">
-                {repeats === 0
-                  ? "No tienes repetidas."
-                  : `Tienes ${repeats} ${repeats === 1 ? "repetida" : "repetidas"}.`}
+                {count === 1 ? "Tienes 1 copia." : `Tienes ${count} copias.`}{" "}
+                {repeats > 0 && `${repeats} ${repeats === 1 ? "repetida libre" : "repetidas libres"}.`}
               </p>
             </>
           )}
@@ -524,6 +588,26 @@ function CardSheet({
           )}
         </div>
       </div>
+
+      {pending.committed > 0 && count > 0 && (
+        <p className="flex items-start gap-2.5 rounded-xl border border-[#e9c46a] bg-[#fbefc9] px-3.5 py-3 text-sm leading-snug">
+          <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#8a5a10]" strokeWidth={2.4} />
+          <span>
+            {pending.committed === 1 ? "1 está comprometida" : `${pending.committed} están comprometidas`} en
+            tratos aceptados. Cuando marquéis las cartas como entregadas, te
+            {count - pending.committed === 1 ? " quedará 1" : ` quedarán ${Math.max(0, count - pending.committed)}`}.
+          </span>
+        </p>
+      )}
+      {pending.incoming > 0 && (
+        <p className="flex items-start gap-2.5 rounded-xl border border-[#8fd3b8] bg-[#e3f1ea] px-3.5 py-3 text-sm leading-snug">
+          <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ok" strokeWidth={2.4} />
+          <span>
+            {pending.incoming === 1 ? "Te va a llegar 1" : `Te van a llegar ${pending.incoming}`} en tratos
+            aceptados. {pending.incoming === 1 ? "Entrará" : "Entrarán"} en tu álbum al marcarlas como entregadas.
+          </span>
+        </p>
+      )}
 
       {count === 0 ? (
         <button type="button" onClick={() => onChange(1)} className={btnPrimary}>
@@ -564,12 +648,18 @@ function CardSheet({
         </div>
       )}
 
-      {repeats > 0 && (
+      {repeats > 0 ? (
         // Close the sheet on the way out: the router keeps this page's state
         // while it is hidden, so it would still be open on coming back.
         <Link href={paths.publish(slug, code)} onClick={onClose} className={btnGold}>
           Publicar una repetida en la mesa
         </Link>
+      ) : (
+        count > 1 && (
+          <p className="text-[13px] text-muted-ink">
+            No te quedan repetidas libres: las otras están comprometidas en tratos o ya en la mesa.
+          </p>
+        )
       )}
       <button type="button" onClick={onClose} className={btnOutline}>
         Cerrar

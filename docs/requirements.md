@@ -68,6 +68,7 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 - Shows only **accepted** trades, **with names**: *"Pepe ⇄ Laura — 88 for 45 + 15"*, with date.
 - Ongoing negotiations do not appear in the log (they are visible, anonymously, on the board).
 - *Mis tratos* lists your own closed trades, the ones still to hand over first. Either of the two members can mark that the cards were **handed over** (and undo it); both see it and who marked it.
+- Before the hand-over, either member can **cancel** the trade (with a confirmation). The owner's card goes back on the table as a new card with no offers; the offers closed on accepting stay closed; albums are not touched; the other member is notified and the log shows the trade as cancelled. A handed-over trade cannot be cancelled (undo the hand-over first).
 
 ## 7. Wanted cards
 
@@ -78,7 +79,8 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 
 - Each user keeps a **private record of the cards they own** and how many copies, typed by hand.
 - Nobody else sees it, not even aggregated.
-- An **accepted trade updates both albums** in the same transaction: each card given takes one copy off (never below 1, since the copy pasted in the album stays), each card received adds one. Members who have not started an album are left alone. *Trato hecho* says what changed (e.g. *"el 45, nueva y el 7, te quedan 2"*). Trades accepted before this existed were not applied.
+- Albums change when the cards **change hands**, not when a trade is accepted. Accepting is a promise: until the trade is marked as handed over, the cards you give are *comprometidas* and the ones you receive *en camino* (shown in the album, with filters; not counted). Marking the hand-over updates both albums in one transaction: each card given takes one copy off (never below 1, since the copy pasted in the album stays), each card received adds one; unmarking applies it backwards. Members without an album are left alone. *Trato hecho* says what changed.
+- **Soft warnings** (never blocks, only with an album): publishing or offering a card that is still on its way, or more copies than you can spare (copies minus the pasted one, the committed and the ones already on the table).
 - The album shows every card of the collection; missing ones are empty slots. Filters: all, missing, repeats.
 - *Registrar sobre*: type the codes of a pack (up to 10 at once) and save them together; each one says whether it is new or a repeat.
 - Once the album has at least one card, each card on the board that is not yours says *La tienes* or *Te falta* (only you see it), and the board's *Me faltan* filter shows the cards missing from the album instead of the wanted list.

@@ -7,7 +7,9 @@ import { useActionState, useState } from "react";
 import { BigCard, HandCard } from "@/components/cards";
 import { CodeField, Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
 import { SwapIcon } from "@/components/icons";
+import { StockNotice } from "@/components/stock-notice";
 import { btnPrimary } from "@/components/ui-classes";
+import { type CardStock, freeRepeats, stockWarning } from "@/lib/card-stock";
 
 import type { ActionState } from "@/app/(app)/c/[slug]/actions";
 import { ComposerTitle } from "./panel";
@@ -30,7 +32,10 @@ export function CardComposer({
   submitLabel,
   fieldLabel,
   action,
+  stock,
 }: {
+  /** Your album and trades, to warn when you offer cards you cannot spare. */
+  stock?: Record<string, CardStock>;
   slug: string;
   title: string;
   intro?: string;
@@ -61,6 +66,27 @@ export function CardComposer({
   };
   const remove = (key: string) => setCards((cs) => cs.filter((c) => c.key !== key));
 
+  // Only when you give the cards in the hand (you are the offerer).
+  const counts = new Map<string, number>();
+  for (const c of cards) counts.set(c.code, (counts.get(c.code) ?? 0) + 1);
+  const warnings =
+    stock && listingSide === "receive"
+      ? [...counts].flatMap(([code, n]) => {
+          const warning = stockWarning(stock, code, n);
+          return warning ? [{ code, warning }] : [];
+        })
+      : [];
+  // The copies beyond what you can spare get a mark.
+  const flagged = new Set<string>();
+  for (const { code } of warnings) {
+    const s = stock?.[code];
+    const free = s ? freeRepeats(s.copies, s) : 0;
+    cards
+      .filter((c) => c.code === code)
+      .slice(free)
+      .forEach((c) => flagged.add(c.key));
+  }
+
   const hand = (
     <div className="flex flex-wrap items-center justify-center gap-y-3 px-1">
       {cards.length === 0 ? (
@@ -81,7 +107,20 @@ export function CardComposer({
             )}
             style={{ zIndex: i }}
           >
-            <HandCard code={c.code} isNew={c.isNew} size={cards.length > 3 ? "sm" : "md"} />
+            <HandCard
+              code={c.code}
+              isNew={c.isNew}
+              size={cards.length > 3 ? "sm" : "md"}
+              className={cn(flagged.has(c.key) && "outline-2 outline-offset-2 outline-[#e9a23a]")}
+            />
+            {flagged.has(c.key) && (
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-2 -left-2 flex size-[22px] items-center justify-center rounded-full border-2 border-parchment bg-[#e9a23a] text-xs font-black text-ink"
+              >
+                !
+              </span>
+            )}
             <span
               aria-hidden="true"
               className="absolute -top-2 -right-2 flex size-[22px] items-center justify-center rounded-full border-2 border-parchment bg-ink text-parchment"
@@ -141,6 +180,9 @@ export function CardComposer({
           }
         />
         <Keypad input={input} onAdd={add} />
+        {warnings.map(({ code, warning }) => (
+          <StockNotice key={code} warning={warning} />
+        ))}
         {state.error && (
           <p role="alert" className="text-sm text-danger">
             {state.error}
@@ -151,7 +193,7 @@ export function CardComposer({
           disabled={cards.length === 0 || pending}
           className={cn(btnPrimary, "mt-auto h-[54px] text-[17px]")}
         >
-          {pending ? "Enviando…" : submitLabel}
+          {pending ? "Enviando…" : warnings.length > 0 ? `${submitLabel} igualmente` : submitLabel}
         </button>
       </div>
     </form>

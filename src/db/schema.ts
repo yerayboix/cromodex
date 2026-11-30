@@ -155,7 +155,7 @@ export const proposals = app
 
 /**
  * Public log of accepted trades (names revealed here only). Immutable except
- * for marking that the cards were handed over.
+ * for marking that the cards were handed over, or cancelling before that.
  */
 export const trades = app
   .table(
@@ -182,16 +182,27 @@ export const trades = app
       acceptedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
       /**
        * When the two members handed the cards over in person, and which of
-       * them marked it. The only part of a trade that changes later.
+       * them marked it. Albums change at this moment, not on accepting.
        */
       exchangedAt: timestamp({ withTimezone: true }),
       exchangedBy: uuid().references(() => profiles.id),
+      /** Called off before the hand-over, and by which member. */
+      cancelledAt: timestamp({ withTimezone: true }),
+      cancelledBy: uuid().references(() => profiles.id),
     },
     (t) => [
       index("trades_accepted_at_idx").on(t.acceptedAt),
       check(
         "trades_exchanged_check",
         sql`(${t.exchangedAt} is null) = (${t.exchangedBy} is null)`,
+      ),
+      check(
+        "trades_cancelled_check",
+        sql`(${t.cancelledAt} is null) = (${t.cancelledBy} is null)`,
+      ),
+      check(
+        "trades_exchanged_or_cancelled_check",
+        sql`${t.exchangedAt} is null or ${t.cancelledAt} is null`,
       ),
       check(
         "trades_offerer_cards_check",

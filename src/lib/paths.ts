@@ -15,7 +15,7 @@ export const paths = {
   wanted: (slug: string) => `/c/${slug}/wanted`,
   log: (slug: string) => `/c/${slug}/log`,
   album: (slug: string) => `/c/${slug}/album`,
-  albumFilter: (slug: string, filter: "missing" | "repeats") =>
+  albumFilter: (slug: string, filter: "missing" | "repeats" | "incoming" | "committed") =>
     `/c/${slug}/album?filter=${filter}`,
   setPassword: "/set-password",
   welcome: "/set-password?welcome=1",

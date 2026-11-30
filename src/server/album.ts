@@ -131,6 +131,42 @@ export async function applyTradeToAlbum(
   return changes;
 }
 
+/**
+ * Undoes what a trade did to the albums (when its hand-over is unmarked):
+ * applies each recorded change backwards as a difference, so copies typed
+ * by hand since then are kept, and forgets the record.
+ */
+export async function revertTradeFromAlbums(tx: Tx, tradeId: string, collectionId: string) {
+  const records = await tx
+    .select()
+    .from(albumTradeChanges)
+    .where(eq(albumTradeChanges.tradeId, tradeId));
+  for (const record of records) {
+    const mine = and(
+      eq(albumEntries.userId, record.userId),
+      eq(albumEntries.collectionId, collectionId),
+    );
+    const rows = await tx
+      .select({ code: albumEntries.cardCode, copies: albumEntries.copies })
+      .from(albumEntries)
+      .where(mine)
+      .for("update");
+    const current = new Map(rows.map((r) => [r.code, r.copies]));
+    for (const change of record.changes as AlbumChange[]) {
+      const next = Math.min((current.get(change.code) ?? 0) - (change.after - change.before), MAX_COPIES);
+      if (next <= 0) {
+        await tx.delete(albumEntries).where(and(mine, eq(albumEntries.cardCode, change.code)));
+      } else {
+        await tx
+          .insert(albumEntries)
+          .values({ userId: record.userId, collectionId, cardCode: change.code, copies: next })
+          .onConflictDoUpdate({ target: albumKey, set: { copies: next } });
+      }
+    }
+  }
+  await tx.delete(albumTradeChanges).where(eq(albumTradeChanges.tradeId, tradeId));
+}
+
 /** What a trade changed in the viewer's own album, or null if nothing was recorded. */
 export async function getAlbumTradeChanges(
   tradeId: string,

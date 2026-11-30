@@ -1,13 +1,13 @@
 import "server-only";
 
-import { and, count, desc, eq, inArray, ne, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { collections, events, listings, negotiations, proposals, trades } from "@/db/schema";
 import { collectionTradeWindow, isValidCardCode, normalizeCardCode } from "@/lib/collections";
 import { closedWindowMessage, tradeWindowState } from "@/lib/trade-window";
 
-import { applyTradeToAlbum } from "./album";
+import { applyTradeToAlbum, revertTradeFromAlbums } from "./album";
 import { TradeError } from "./errors";
 import { isUuid } from "./ids";
 
@@ -298,15 +298,8 @@ export async function acceptOffer(userId: string, negotiationId: string, now = n
       })
       .returning({ id: trades.id });
 
-    // Both albums, in user id order so two trades between the same pair
-    // closing at once cannot deadlock on each other's album rows.
-    const sides = [
-      { userId: listing.ownerId, give: [listing.cardCode], receive: current.cards },
-      { userId: neg.offererId, give: current.cards, receive: [listing.cardCode] },
-    ].sort((a, b) => a.userId.localeCompare(b.userId));
-    for (const side of sides) {
-      await applyTradeToAlbum(tx, { ...side, tradeId: trade.id, collectionId: listing.collectionId });
-    }
+    // Albums do not change yet: the cards change hands at the hand-over
+    // (setTradeExchanged). Until then they are "on the way" / "committed".
 
     await tx
       .update(negotiations)
@@ -365,25 +358,74 @@ export async function acceptOffer(userId: string, negotiationId: string, now = n
  * the two members can do it, and undo it if they got it wrong.
  */
 export async function setTradeExchanged(userId: string, tradeId: string, exchanged: boolean) {
-  if (!isUuid(tradeId)) throw new TradeError("Ese trato no existe.");
   return getDb().transaction(async (tx) => {
-    const [row] = await tx
+    const t = await lockOwnTrade(tx, userId, tradeId);
+    if (t.cancelledAt) throw new TradeError("Este trato está cancelado.");
+    if ((t.exchangedAt !== null) === exchanged) return; // already so
+    await tx
       .update(trades)
       .set(
         exchanged
           ? { exchangedAt: new Date(), exchangedBy: userId }
           : { exchangedAt: null, exchangedBy: null },
       )
-      .where(
-        and(
-          eq(trades.id, tradeId),
-          or(eq(trades.ownerId, userId), eq(trades.offererId, userId)),
-        ),
-      )
-      .returning({ id: trades.id });
-    if (!row) throw new TradeError("Solo las dos personas del trato pueden marcarlo.");
+      .where(eq(trades.id, tradeId));
+
+    // The cards changed hands: both albums follow (or go back on undo).
+    if (exchanged) {
+      // In user id order, so concurrent hand-overs cannot deadlock.
+      const sides = [
+        { userId: t.ownerId, give: [t.ownerCard], receive: t.offererCards },
+        { userId: t.offererId, give: t.offererCards, receive: [t.ownerCard] },
+      ].sort((a, b) => a.userId.localeCompare(b.userId));
+      for (const side of sides) {
+        await applyTradeToAlbum(tx, { ...side, tradeId, collectionId: t.collectionId });
+      }
+    } else {
+      await revertTradeFromAlbums(tx, tradeId, t.collectionId);
+    }
     await emit(tx, userId, exchanged ? "trade.exchanged" : "trade.unexchanged", { tradeId });
   });
+}
+
+/**
+ * Calls off an accepted trade before the hand-over. Either member can. The
+ * owner's card goes back on the table as a new listing with no offers (the
+ * offers closed on accepting stay closed); albums were not touched yet.
+ */
+export async function cancelTrade(userId: string, tradeId: string) {
+  return getDb().transaction(async (tx) => {
+    const t = await lockOwnTrade(tx, userId, tradeId);
+    if (t.cancelledAt) throw new TradeError("Este trato ya está cancelado.");
+    if (t.exchangedAt) {
+      throw new TradeError("Ya marcasteis las cartas como entregadas. Deshazlo antes de cancelar.");
+    }
+    await tx
+      .update(trades)
+      .set({ cancelledAt: new Date(), cancelledBy: userId })
+      .where(eq(trades.id, tradeId));
+    const [listing] = await tx
+      .insert(listings)
+      .values({ collectionId: t.collectionId, ownerId: t.ownerId, cardCode: t.ownerCard })
+      .returning({ id: listings.id });
+    const by: Party = t.ownerId === userId ? "owner" : "offerer";
+    await emit(tx, userId, "trade.cancelled", { tradeId, by, listingId: listing.id });
+    await emit(tx, userId, "listing.created", { listingId: listing.id, cardCode: t.ownerCard });
+  });
+}
+
+/** Locks a trade the user took part in, with its collection. */
+async function lockOwnTrade(tx: Tx, userId: string, tradeId: string) {
+  if (!isUuid(tradeId)) throw new TradeError("Ese trato no existe.");
+  const [t] = await tx.select().from(trades).where(eq(trades.id, tradeId)).for("update");
+  if (!t || (t.ownerId !== userId && t.offererId !== userId)) {
+    throw new TradeError("Solo las dos personas del trato pueden cambiarlo.");
+  }
+  const [listing] = await tx
+    .select({ collectionId: listings.collectionId })
+    .from(listings)
+    .where(eq(listings.id, t.listingId));
+  return { ...t, collectionId: listing.collectionId };
 }
 
 /**

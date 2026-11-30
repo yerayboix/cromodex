@@ -70,7 +70,8 @@ trades           (id uuid, negotiation_id, listing_id (unique),
                   owner_id, offerer_id,
                   owner_card, offerer_cards text[],
                   accepted_at,
-                  exchanged_at, exchanged_by)                         -- public log; only the hand-over mark changes
+                  exchanged_at, exchanged_by,
+                  cancelled_at, cancelled_by)                         -- public log; only hand-over and cancel change
 
 wanted           (user_id, collection_id, card_code)                  -- composite PK
 
@@ -118,9 +119,6 @@ BEGIN
   SELECT listing … FOR UPDATE          -- status = active
   check the collection's trade window  -- src/lib/trade-window.ts; refused if closed
   INSERT trade (owner_id, offerer_id, owner_card, offerer_cards)
-  FOR EACH side, in user_id order (only if they have an album):
-     SELECT album_entries … FOR UPDATE
-     given −1 (floor 1), received +1; INSERT album_trade_changes
   UPDATE negotiation → accepted
   UPDATE listing → traded
   CANCEL the other OPEN negotiations on that listing
@@ -130,6 +128,7 @@ BEGIN
 COMMIT
 ```
 
+- Albums are not touched on accept. Marking the hand-over (`setTradeExchanged`) applies the trade to both albums, in user id order, under `FOR UPDATE` on their rows, and records `album_trade_changes`; unmarking applies the recorded changes backwards as differences. `cancelTrade` (before the hand-over only) sets `cancelled_at` and inserts a new active listing for the owner's card.
 - Two simultaneous accepts on the same listing: `FOR UPDATE` serializes them; the second sees `status = traded` and fails cleanly (and the unique `trades.listing_id` also enforces it in the database).
 - The UI shows the warning first (see requirements §5).
 

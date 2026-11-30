@@ -120,6 +120,24 @@ async function build(db: Executor, type: string, p: Payload): Promise<Notificati
         },
       ];
     }
+    case "trade.cancelled": {
+      const t = await trade(db, String(p.tradeId));
+      if (!t) return [];
+      // Tell the side that did not cancel.
+      const role = other(p.by as Party);
+      return [
+        {
+          kind: "trade.cancelled",
+          userId: role === "owner" ? t.ownerId : t.offererId,
+          role,
+          slug: t.slug,
+          tradeId: t.id,
+          otherName: role === "owner" ? t.offererName : t.ownerName,
+          ownerCard: t.ownerCard,
+          offererCards: t.offererCards,
+        },
+      ];
+    }
     case "listing.created": {
       const [l] = await db
         .select({

@@ -13,9 +13,11 @@ import { paths } from "@/lib/paths";
 import { type AlbumChange, getAlbumTradeChanges } from "@/server/album";
 import { getCollection } from "@/server/collections";
 
-import { setTradeExchangedAction } from "../../actions";
-import { ExchangeToggle } from "../exchange-toggle";
 import { getTrade } from "@/server/queries";
+
+import { cancelTradeAction, setTradeExchangedAction } from "../../actions";
+import { ExchangeToggle } from "../exchange-toggle";
+import { tradeSides } from "../trade-status";
 
 export const metadata: Metadata = { title: "Trato hecho" };
 
@@ -41,13 +43,22 @@ async function TradeDone({
   // This screen is for the two people in the trade; others see the log.
   if (!trade.myRole) redirect(paths.log(slug));
   const albumChanges = await getAlbumTradeChanges(trade.id, user.id);
+  const sides = tradeSides(trade);
+  const cancelled = sides.status === "cancelled";
 
   const iAmOwner = trade.myRole === "owner";
   const otherName = iAmOwner ? trade.offererName : trade.ownerName;
   const myName = iAmOwner ? trade.ownerName : trade.offererName;
-  const summary = iAmOwner
-    ? `Has cambiado tu ${trade.ownerCard} por ${joinWords(trade.offererCards.map((c) => `el ${c}`))} de ${otherName}.`
-    : `Has cambiado ${joinWords(trade.offererCards.map((c) => `tu ${c}`))} por el ${trade.ownerCard} de ${otherName}.`;
+  const summary = cancelled
+    ? `Ibais a cambiar ${iAmOwner ? `tu ${trade.ownerCard}` : `el ${trade.ownerCard} de ${otherName}`} por ${joinWords(trade.offererCards.map((c) => `el ${c}`))}.`
+    : iAmOwner
+      ? `Has cambiado tu ${trade.ownerCard} por ${joinWords(trade.offererCards.map((c) => `el ${c}`))} de ${otherName}.`
+      : `Has cambiado ${joinWords(trade.offererCards.map((c) => `tu ${c}`))} por el ${trade.ownerCard} de ${otherName}.`;
+  const followUp = cancelled
+    ? "En el registro aparece como cancelado."
+    : sides.status === "exchanged"
+      ? "Ya os habéis dado las cartas."
+      : "Ya aparece en el registro con vuestros nombres. Quedad para daros las cartas: tu álbum se actualiza cuando lo marquéis como entregado.";
 
   const hand = (
     <div className="flex items-center [&>*:not(:first-child)]:-ml-5 lg:[&>*:not(:first-child)]:-ml-6.5 [&>*:nth-child(odd)]:-rotate-8 [&>*:nth-child(even)]:rotate-4">
@@ -74,12 +85,12 @@ async function TradeDone({
         <Side name={otherName}>{iAmOwner ? hand : card}</Side>
       </div>
       <div className="flex max-w-[520px] flex-col gap-2.5 lg:gap-3">
-        <h1 className="font-display text-4xl leading-tight lg:text-5xl">Trato hecho</h1>
+        <h1 className="font-display text-4xl leading-tight lg:text-5xl">
+          {cancelled ? "Trato cancelado" : "Trato hecho"}
+        </h1>
         <p className="text-[17px] leading-[1.45] lg:text-[19px]">{summary}</p>
-        <p className="text-[15px] leading-normal text-muted-table lg:text-base">
-          Ya aparece en el registro con vuestros nombres. Quedad para daros las cartas.
-        </p>
-        {albumChanges && albumChanges.length > 0 && (
+        <p className="text-[15px] leading-normal text-muted-table lg:text-base">{followUp}</p>
+        {sides.status === "exchanged" && albumChanges && albumChanges.length > 0 && (
           <p className="text-[15px] leading-normal lg:text-base">
             <BookOpen aria-hidden="true" className="mr-1.5 inline size-4 align-[-2px] text-gold" />
             Tu álbum: {albumSummary(albumChanges)}.{" "}
@@ -91,11 +102,9 @@ async function TradeDone({
         <div className="flex justify-center pt-1">
           <ExchangeToggle
             onTable
-            exchanged={trade.exchangedAt !== null}
-            markedBy={
-              trade.exchangedBy === null ? null : trade.exchangedBy === trade.myRole ? "tú" : otherName
-            }
+            {...sides}
             setExchanged={setTradeExchangedAction.bind(null, trade.id)}
+            cancel={cancelTradeAction.bind(null, trade.id)}
           />
         </div>
       </div>

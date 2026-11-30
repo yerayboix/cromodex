@@ -3,10 +3,10 @@
  * Run: npm run local:check. Uses Ana, Marcos and Laura from the local seed
  * and clears their albums first; never touches the cloud project.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { getDb } from "../src/db";
-import { albumEntries, collections, listings, negotiations, profiles } from "../src/db/schema";
+import { albumEntries, collections, listings, negotiations, profiles, trades } from "../src/db/schema";
 import {
   type AlbumChange,
   addPack,
@@ -15,9 +15,10 @@ import {
   setCopies,
 } from "../src/server/album";
 import { TradeError } from "../src/server/errors";
-import { getMyClosedTrades, getTrade } from "../src/server/queries";
+import { getCardStock, getMyClosedTrades, getTrade } from "../src/server/queries";
 import {
   acceptOffer,
+  cancelTrade,
   makeOffer,
   publishListings,
   setTradeExchanged,
@@ -126,6 +127,12 @@ async function main() {
       .delete(albumEntries)
       .where(and(eq(albumEntries.userId, user), eq(albumEntries.collectionId, col.id)));
   }
+  // Earlier runs and other checks leave trades waiting for their hand-over:
+  // close them so the commitments below start from zero.
+  await db
+    .update(trades)
+    .set({ cancelledAt: new Date(), cancelledBy: sql`${trades.ownerId}` })
+    .where(and(isNull(trades.exchangedAt), isNull(trades.cancelledAt)));
   await setCopies(ana, col.id, slug, "120", 3);
   await setCopies(ana, col.id, slug, "7", 1);
   await setCopies(marcos, col.id, slug, "7", 2);
@@ -135,6 +142,22 @@ async function main() {
   const l1 = await publish(ana, "120");
   const n1 = await offer(l1.id, marcos, ["7", "45"]);
   const t1 = await acceptOffer(ana, n1.id, OPEN);
+  const anaAccepted = await getAlbum(ana, col.id);
+  ok(
+    "accepting does not touch the albums yet",
+    anaAccepted["120"] === 3 && anaAccepted["7"] === 1 && anaAccepted["45"] === undefined,
+  );
+  const anaStock = await getCardStock(col.id, ana);
+  const marcosStock = await getCardStock(col.id, marcos);
+  ok(
+    "the cards given are committed and the ones received on the way",
+    anaStock["120"]?.committed === 1 &&
+      anaStock["45"]?.incoming === 1 &&
+      marcosStock["7"]?.committed === 1 &&
+      marcosStock["120"]?.incoming === 1,
+  );
+
+  await setTradeExchanged(marcos, t1, true);
   const anaAfter = await getAlbum(ana, col.id);
   const marcosAfter = await getAlbum(marcos, col.id);
   ok("the owner loses one copy of the card given", anaAfter["120"] === 2, `120 → ${anaAfter["120"]}`);
@@ -157,19 +180,12 @@ async function main() {
     JSON.stringify(marcosChanges),
   );
   ok("someone outside the trade has no changes", (await getAlbumTradeChanges(t1, laura)) === null);
+  ok(
+    "handed over, nothing is committed any more",
+    (await getCardStock(col.id, ana))["120"]?.committed === 0,
+  );
 
-  // Laura has no album: her trade leaves it empty, Ana's still changes.
-  const l2 = await publish(laura, "130");
-  const n2 = await offer(l2.id, ana, ["7"]);
-  const t2 = await acceptOffer(laura, n2.id, OPEN);
-  ok("a member without an album is left alone", Object.keys(await getAlbum(laura, col.id)).length === 0);
-  ok("nothing is recorded for them", (await getAlbumTradeChanges(t2, laura)) === null);
-  const ana2 = await getAlbum(ana, col.id);
-  ok("the other side still updates", ana2["7"] === 1 && ana2["130"] === 1);
-
-  // --- marking that the cards were handed over
-  ok("a new trade is not handed over yet", (await getTrade(t1, col.id, ana))?.exchangedAt === null);
-  await setTradeExchanged(marcos, t1, true);
+  // --- marking and unmarking the hand-over
   let seen = await getTrade(t1, col.id, ana);
   ok(
     "either member can mark it, and the other sees who",
@@ -178,10 +194,57 @@ async function main() {
   await rejects("someone outside the trade cannot mark it", () =>
     setTradeExchanged(laura, t1, true),
   );
+  await setCopies(ana, col.id, slug, "45", 3); // typed by hand meanwhile
   await setTradeExchanged(ana, t1, false);
   seen = await getTrade(t1, col.id, marcos);
   ok("either member can undo it", seen?.exchangedAt === null && seen.exchangedBy === null);
+  const anaUndone = await getAlbum(ana, col.id);
+  const marcosUndone = await getAlbum(marcos, col.id);
+  ok(
+    "undoing puts the albums back",
+    anaUndone["120"] === 3 && anaUndone["7"] === 1 && marcosUndone["7"] === 2 && marcosUndone["120"] === undefined,
+    JSON.stringify({ anaUndone, marcosUndone }),
+  );
+  ok("undoing keeps what was typed by hand since", anaUndone["45"] === 2, `45 → ${anaUndone["45"]}`);
+  ok("undoing forgets the record", (await getAlbumTradeChanges(t1, ana)) === null);
   await rejects("a malformed trade id is rejected", () => setTradeExchanged(ana, "nope", true));
+  await setTradeExchanged(ana, t1, true);
+
+  // Laura has no album: her trade leaves it empty, Ana's still changes.
+  const l2 = await publish(laura, "130");
+  const n2 = await offer(l2.id, ana, ["7"]);
+  const t2 = await acceptOffer(laura, n2.id, OPEN);
+  await setTradeExchanged(laura, t2, true);
+  ok("a member without an album is left alone", Object.keys(await getAlbum(laura, col.id)).length === 0);
+  ok("nothing is recorded for them", (await getAlbumTradeChanges(t2, laura)) === null);
+  const ana2 = await getAlbum(ana, col.id);
+  ok("the other side still updates", ana2["7"] === 1 && ana2["130"] === 1);
+
+  // --- cancelling before the hand-over
+  const l3 = await publish(ana, "140");
+  const n3 = await offer(l3.id, marcos, ["7"]);
+  const t3 = await acceptOffer(ana, n3.id, OPEN);
+  const before3 = JSON.stringify(await getAlbum(ana, col.id));
+  await rejects("someone outside the trade cannot cancel it", () => cancelTrade(laura, t3));
+  await rejects("a handed-over trade cannot be cancelled", () => cancelTrade(ana, t1));
+  await cancelTrade(marcos, t3);
+  const cancelled = await getTrade(t3, col.id, ana);
+  ok(
+    "either member can cancel, and the other sees who",
+    cancelled?.cancelledAt instanceof Date && cancelled.cancelledBy === "offerer",
+  );
+  const back = await db
+    .select()
+    .from(listings)
+    .where(and(eq(listings.ownerId, ana), eq(listings.cardCode, "140"), eq(listings.status, "active")));
+  ok("the owner's card is back on the table", back.some((b) => b.id !== l3.id && b.createdAt >= l3.createdAt));
+  ok("cancelling leaves the albums alone", JSON.stringify(await getAlbum(ana, col.id)) === before3);
+  ok(
+    "a cancelled trade commits nothing",
+    ((await getCardStock(col.id, ana))["140"]?.committed ?? 0) === 0,
+  );
+  await rejects("a cancelled trade cannot be handed over", () => setTradeExchanged(ana, t3, true));
+  await rejects("a cancelled trade cannot be cancelled again", () => cancelTrade(ana, t3));
   const mine = await getMyClosedTrades(col.id, ana);
   ok(
     "closed trades list only your own",
