@@ -166,7 +166,8 @@ export async function removeWantedAction(slug: string, code: string): Promise<vo
 async function albumAttempt(fn: () => Promise<unknown>): Promise<ActionState> {
   try {
     await fn();
-    revalidatePath("/c/[slug]/album", "page");
+    // The whole collection: the board marks cards you already have.
+    revalidatePath("/c/[slug]", "layout");
     return {};
   } catch (e) {
     if (e instanceof TradeError) return { error: e.message };

@@ -10,6 +10,7 @@ import { AccountSlot } from "@/components/shell/server-slots";
 import { btnGold } from "@/components/ui-classes";
 import { getCurrentUser } from "@/lib/auth";
 import { paths } from "@/lib/paths";
+import { getAlbum } from "@/server/album";
 import { getCollection } from "@/server/collections";
 import { getBoard, getMyWantedCodes } from "@/server/queries";
 
@@ -20,11 +21,19 @@ import { getBoard, getMyWantedCodes } from "@/server/queries";
  */
 export async function Board({ slug }: { slug: string }) {
   const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
-  const [cards, wanted] = await Promise.all([
+  const [cards, wanted, album] = await Promise.all([
     getBoard(collection.id, slug, user.id),
     getMyWantedCodes(collection.id, user.id),
+    getAlbum(user.id, collection.id),
   ]);
-  return <BoardGrid slug={slug} cards={cards} wantedCodes={[...wanted]} />;
+  return (
+    <BoardGrid
+      slug={slug}
+      cards={cards}
+      wantedCodes={[...wanted]}
+      albumCodes={Object.keys(album)}
+    />
+  );
 }
 
 /** Phone header of the board: collection picker and account. */

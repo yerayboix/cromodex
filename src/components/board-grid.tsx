@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
@@ -20,11 +20,17 @@ export function BoardGrid({
   slug,
   cards: all,
   wantedCodes,
+  albumCodes,
 }: {
   slug: string;
   cards: BoardCard[];
   wantedCodes: string[];
+  /** Codes in your private album. */
+  albumCodes: string[];
 }) {
+  // Album marks only once you have started your album; before that every
+  // card would say "Te falta".
+  const album = albumCodes.length > 0 ? new Set(albumCodes) : null;
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const onBoard = pathname === paths.board(slug);
@@ -81,7 +87,12 @@ export function BoardGrid({
         <ul className="grid grid-cols-3 gap-x-2.5 gap-y-3 lg:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] lg:gap-x-[18px] lg:gap-y-[22px]">
           {cards.map((card) => (
             <li key={card.id}>
-              <CardTile slug={slug} card={card} selected={card.id === selectedId} />
+              <CardTile
+                slug={slug}
+                card={card}
+                selected={card.id === selectedId}
+                inAlbum={album && !card.isMine ? album.has(card.code) : null}
+              />
             </li>
           ))}
         </ul>
@@ -129,16 +140,20 @@ function CardTile({
   slug,
   card,
   selected,
+  inAlbum,
 }: {
   slug: string;
   card: BoardCard;
   selected: boolean;
+  /** In your album (true), missing from it (false), or not shown (null). */
+  inAlbum: boolean | null;
 }) {
   const label = offersLabel(card);
   const aria = [
     `Carta ${card.code}`,
     label,
     card.isMine ? "tuya" : null,
+    inAlbum === true ? "ya la tienes" : inAlbum === false ? "te falta" : null,
     card.myTurn ? "te toca responder" : null,
   ]
     .filter(Boolean)
@@ -161,10 +176,22 @@ function CardTile({
         style={frameDelay(card.id)}
       >
         <div className="flex h-[162px] flex-col gap-[5px] rounded-[7px] bg-parchment p-[5px] lg:h-[200px] lg:gap-1.5 lg:p-1.5">
-          <div className="bg-card-blank flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[5px]">
+          <div className="bg-card-blank relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[5px]">
             <span aria-hidden="true" className="font-display text-[34px] text-[#d0bc93] lg:text-[40px]">
               {card.code}
             </span>
+            {inAlbum !== null && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "absolute bottom-1 left-1 flex h-5 items-center gap-0.5 rounded-full px-1.5 text-[11px] font-extrabold lg:h-[22px] lg:px-2 lg:text-xs",
+                  inAlbum ? "bg-ink text-parchment" : "bg-ok text-white",
+                )}
+              >
+                {inAlbum && <Check className="size-3" strokeWidth={3.2} />}
+                {inAlbum ? "La tienes" : "Te falta"}
+              </span>
+            )}
           </div>
           <div className="flex items-baseline justify-between gap-1 px-0.5">
             <span className="font-display text-[17px] leading-none lg:text-[19px]">

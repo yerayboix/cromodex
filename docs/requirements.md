@@ -70,6 +70,7 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 - Nobody else sees it, not even aggregated. It is never updated by trades: the user keeps it.
 - The album shows every card of the collection; missing ones are empty slots. Filters: all, missing, repeats.
 - *Registrar sobre*: type the codes of a pack (up to 10 at once) and save them together; each one says whether it is new or a repeat.
+- Once the album has at least one card, each card on the board that is not yours says *La tienes* or *Te falta* (only you see it).
 - Tapping a card sets its copies (0 removes it). A card with repeats links to *Publicar carta* with the code filled in.
 
 ## 8. Notifications (later phase)
