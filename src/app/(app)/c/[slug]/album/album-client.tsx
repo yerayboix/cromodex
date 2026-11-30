@@ -401,7 +401,9 @@ function CardSheet({
       )}
 
       {repeats > 0 && (
-        <Link href={paths.publish(slug, code)} className={btnGold}>
+        // Close the sheet on the way out: the router keeps this page's state
+        // while it is hidden, so it would still be open on coming back.
+        <Link href={paths.publish(slug, code)} onClick={onClose} className={btnGold}>
           Publicar una repetida en la mesa
         </Link>
       )}
