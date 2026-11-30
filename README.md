@@ -73,10 +73,12 @@ per collection, so more can be added without structural changes.
 - **Mi álbum** — a private record of the cards you own: every card of the
   collection as a slot, filled in as you register them. Type a whole pack at
   once and see which cards are new and which are repeats. Only you see it.
-- **Card kinds** — specials (with a choice of three animated faces), chrome
-  cards (*cromadas*) and pieces of a set (*conjuntos*) that form one picture.
-  Each collection lists them in `src/lib/collections.ts`; the board, album and
-  trades draw them apart, and the album shows each set as a block.
+- **Card kinds** — specials, chrome cards (*cromadas*) and pieces of a set
+  (*conjuntos*) that form one picture. Specials and chrome cards are drawn in
+  burnished gold or iridescent silver (each collection picks which), with a
+  choice of three animated gold faces. Each collection lists them in
+  `src/lib/collections.ts`; the board, album and trades draw them apart, and
+  the album shows each set as a block.
 - **Notifications** — Telegram messages when it is your turn, a deal closes or a
   card you want reaches the table. Pluggable: other channels can be added.
 - **Invitations** — members are invited by email from Supabase and choose their

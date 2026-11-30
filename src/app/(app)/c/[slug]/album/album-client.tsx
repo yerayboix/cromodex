@@ -6,7 +6,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 
-import { faceLook, frameClass, frameDelay, joinCodes, kindWords } from "@/components/card-utils";
+import {
+  emptySlotClass,
+  emptySlotText,
+  faceLook,
+  frameClass,
+  frameDelay,
+  joinCodes,
+  kindWords,
+} from "@/components/card-utils";
 import { BigCard } from "@/components/cards";
 import { CodeField, Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
 import { Modal, SheetHandle } from "@/components/modal";
@@ -140,7 +148,10 @@ export function Album({
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-table lg:text-sm">
               {chromeCodes.length > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <span aria-hidden="true" className="frame-chrome size-3 rounded-[3px]" />
+                  <span
+                    aria-hidden="true"
+                    className={cn("size-3 rounded-[3px]", frameClass(cardInfo(slug, chromeCodes[0])))}
+                  />
                   Cromadas {chromeOwned} de {chromeCodes.length}
                 </span>
               )}
@@ -421,11 +432,7 @@ function Slot({
           ? frameClass(info, "bg-wood")
           : cn(
               "outline-[1.5px] -outline-offset-[1.5px] outline-dashed",
-              inSet
-                ? "outline-gold/55 hover:outline-gold"
-                : info.chrome
-                  ? "outline-[#dce6ee]/75 hover:outline-[#dce6ee]"
-                  : "outline-muted-table/45 hover:outline-muted-table",
+              inSet ? "outline-gold/55 hover:outline-gold" : emptySlotClass(info),
             ),
       )}
       style={frameDelay(code)}
@@ -437,7 +444,7 @@ function Slot({
             ? cn("text-ink", face.className)
             : cn(
                 "bg-table-deep/55",
-                inSet ? "text-[#e9c46a]" : info.chrome ? "text-[#c9d5de]" : "text-muted-table/80",
+                inSet ? "text-[#e9c46a]" : emptySlotText(info),
               ),
         )}
         style={owned ? face.style : undefined}
@@ -496,7 +503,16 @@ function CardSheet({
               </p>
             </>
           )}
-          {info.chrome && <p className="text-sm font-bold text-[#4d5a64]">Cromada</p>}
+          {info.chrome && (
+            <p
+              className={cn(
+                "text-sm font-bold",
+                info.look === "gold" ? "text-[#8a5a10]" : "text-[#4d5a64]",
+              )}
+            >
+              Cromada
+            </p>
+          )}
           {info.piece && (
             <p className="flex items-start gap-1.5 text-sm leading-snug text-muted-ink">
               <Puzzle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ok" strokeWidth={2.6} />

@@ -5,6 +5,7 @@ import { Check, Plus } from "lucide-react";
 
 import {
   albumStatus,
+  bodyClass,
   faceLook,
   frameClass,
   frameDelay,
@@ -93,12 +94,7 @@ export function BigCard({
       className={cn("shrink-0 rounded-xl p-[3px] shadow-card", frameClass(info), dims, className)}
       style={frameDelay(code)}
     >
-      <div
-        className={cn(
-          "flex h-(--h) flex-col gap-[5px] rounded-[9px] p-[5px] text-ink",
-          info.chrome ? "bg-[#eef0ec]" : "bg-parchment",
-        )}
-      >
+      <div className={cn("flex h-(--h) flex-col gap-[5px] rounded-[9px] p-[5px]", bodyClass(info))}>
         <div
           className={cn(
             "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[5px]",

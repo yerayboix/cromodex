@@ -15,8 +15,10 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 - The model must allow adding collections in the future without structural changes.
 - The list of valid codes for each collection is **defined in the app's code** (it is official and fixed); typed codes are validated against it.
 - Each collection also says which cards are of each **kind**, and the app draws them apart everywhere (board, album, trades):
-  - **Special** (`F1`–`F27` here): gold frame that turns and a special face. Three faces exist, chosen per collection: *sun* (gold foil with rays, the default), *holo* (rainbow foil) and *night* (night blue, stars, gold lettering).
-  - **Chrome** (*cromadas*): silver frame and a glint that crosses the face.
+  - **Special** (`F1`–`F27` here) and **chrome** (*cromadas*, "Brilli Brilli" here) cards each get one of two **looks**, chosen per collection:
+    - *Gold*: a burnished gold frame that turns, with a light running round it, and a special face. Three faces exist: *sun* (gold foil with rays, the default), *holo* (rainbow foil) and *night* (night blue, stars, gold lettering).
+    - *Silver*: an iridescent silver frame (soft rainbow bands that turn slowly) and a glint that crosses the face.
+  - By default specials are gold and chrome cards silver. In *Rumbo a Egghead* it is the other way round: the cromadas are gold and the F specials silver.
   - **Piece of a set** (*conjunto*): cards that together form one picture. Each shows its slice of a shared picture and "Pieza 2/4". The album draws each set as one block in its real shape with what is missing.
   - A card can be chrome and a piece of a set at once. The board can be filtered by chrome cards and by set pieces.
 

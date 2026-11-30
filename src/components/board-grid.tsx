@@ -5,7 +5,15 @@ import { Check, Plus, Puzzle } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
-import { faceLook, frameClass, frameDelay, ghostClass, kindWords } from "@/components/card-utils";
+import {
+  bodyClass,
+  faceLook,
+  frameClass,
+  frameDelay,
+  ghostClass,
+  kindWords,
+  lookPillClass,
+} from "@/components/card-utils";
 import { btnGold } from "@/components/ui-classes";
 import { cardInfo } from "@/lib/collections";
 import { paths } from "@/lib/paths";
@@ -213,7 +221,7 @@ function CardTile({
         <div
           className={cn(
             "flex h-[162px] flex-col gap-[5px] rounded-[7px] p-[5px] lg:h-[200px] lg:gap-1.5 lg:p-1.5",
-            info.chrome ? "bg-[#eef0ec]" : "bg-parchment",
+            bodyClass(info),
           )}
         >
           <div
@@ -243,7 +251,14 @@ function CardTile({
             <span className="font-display text-[17px] leading-none lg:text-[19px]">
               {card.code}
             </span>
-            <span className="truncate text-xs font-semibold text-muted-ink">{label}</span>
+            <span
+              className={cn(
+                "truncate text-xs font-semibold",
+                info.look === "gold" ? "text-[#8a5a10]" : "text-muted-ink",
+              )}
+            >
+              {label}
+            </span>
           </div>
         </div>
       </div>
@@ -252,7 +267,7 @@ function CardTile({
           aria-hidden="true"
           className={cn(
             "absolute -top-1.5 -left-1 flex h-[22px] items-center gap-1 rounded-full px-2 text-[11px] font-extrabold shadow-[0_2px_0_rgb(4_22_33/0.55)] lg:-top-[7px] lg:-left-[5px] lg:h-6 lg:px-[9px] lg:text-xs",
-            info.piece ? "bg-parchment text-ok" : "bg-[#dde4ea] text-[#2a3a46]",
+            info.piece ? "bg-parchment text-ok" : lookPillClass(info),
           )}
         >
           {info.piece && <Puzzle className="size-3" strokeWidth={2.6} />}

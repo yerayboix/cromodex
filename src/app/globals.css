@@ -183,6 +183,14 @@
   /* Special cards: gold with iridescent glints that turn around the frame. */
   --theme-frame-special-stops: #b87414, #f7de8a, #ff6fae, #c98a1e, #fbe9a6, #4fc3ff, #b87414, #f7de8a, #9a7bff, #c98a1e, #fbe9a6, #3fd9a0, #b87414;
   --theme-frame-special-speed: 3s;
+  /* Gold look: burnished gold, bronze to bright gold, one white glint. */
+  --theme-frame-gold: linear-gradient(135deg, #8a5a10 0%, #e2a93a 35%, #fff8dc 50%, #c98a1e 70%, #8a5a10 100%);
+  --theme-frame-gold-stops: #7a4a0a 0deg, #b87414 40deg, #e2a93a 80deg, #f7de8a 120deg, #fff8dc 150deg, #f7de8a 175deg, #c98a1e 215deg, #8a5a10 260deg, #b87414 300deg, #e9c46a 335deg, #7a4a0a 360deg;
+  --theme-frame-gold-speed: 4s;
+  /* Silver look: silver with soft rainbow bands, like oil on metal. */
+  --theme-frame-silver: linear-gradient(135deg, #7d8a96 0%, #eef2f5 32%, #98a5b1 52%, #f7f9fb 72%, #8794a0 100%);
+  --theme-frame-silver-stops: #c3cdd6 0deg, #ffb3d9 30deg, #c3cdd6 60deg, #ffe8a3 95deg, #eef2f5 120deg, #a8f0d0 150deg, #c3cdd6 180deg, #9fd8ff 215deg, #f7f9fb 240deg, #d4b8ff 270deg, #c3cdd6 300deg, #ffb3d9 330deg, #c3cdd6 360deg;
+  --theme-frame-silver-speed: 7s;
   --theme-grid-line: rgb(245 234 211 / 0.06);
   --theme-font-display: var(--font-alfa-slab), serif;
   --theme-font-body: var(--font-archivo), system-ui, sans-serif;
@@ -230,6 +238,26 @@
   }
 }
 
+/* Gold and silver looks (which kind of card gets which is per collection).
+   Both turn like the special frame; reduced motion keeps them still. */
+@utility frame-gold {
+  background: var(--theme-frame-gold);
+  @media (prefers-reduced-motion: no-preference) {
+    background: conic-gradient(from var(--frame-angle), var(--theme-frame-gold-stops));
+    animation: frame-spin var(--theme-frame-gold-speed) linear infinite;
+    animation-delay: var(--frame-delay, 0s);
+  }
+}
+
+@utility frame-silver {
+  background: var(--theme-frame-silver);
+  @media (prefers-reduced-motion: no-preference) {
+    background: conic-gradient(from var(--frame-angle), var(--theme-frame-silver-stops));
+    animation: frame-spin var(--theme-frame-silver-speed) linear infinite;
+    animation-delay: var(--frame-delay, 0s);
+  }
+}
+
 /* Lined paper behind a card that has no photo. */
 @utility bg-card-blank {
   background-color: var(--theme-panel-2);
@@ -252,15 +280,21 @@
 }
 
 /* ---------------------------------------------------------------------
- * Card kinds. Chrome cards ("cromadas") get a silver frame and a glint
+ * Card looks. Silver cards get an iridescent frame and a glint
  * that crosses the face; pieces of a set show their slice of a shared
  * picture (position set inline); specials get the collection's special
  * face, chosen with [data-special] on the collection shell ("sun" is the
  * default, "holo" and "night" are the alternatives).
  * ------------------------------------------------------------------ */
 @layer components {
-  .frame-chrome {
-    background: linear-gradient(135deg, #7d8a96 0%, #eef2f5 32%, #98a5b1 52%, #f7f9fb 72%, #8794a0 100%);
+  /* Card body around the picture, with a thin light rim inside the frame. */
+  .card-body-gold {
+    background: linear-gradient(180deg, #fff3c4, #f7de8a);
+    box-shadow: inset 0 0 0 1px rgb(255 248 220 / 0.75), inset 0 0 0 2px rgb(122 74 10 / 0.35);
+  }
+  .card-body-silver {
+    background: #eef0ec;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.85), inset 0 0 0 2px rgb(110 125 138 / 0.35);
   }
 
   .face-chrome {

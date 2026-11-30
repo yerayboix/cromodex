@@ -23,6 +23,13 @@ export type SpecialStyle = "sun" | "holo" | "night";
  */
 export type CardSet = { codes: readonly string[]; cols: number; name?: string };
 
+/**
+ * How a kind of card is drawn: "gold" (burnished gold frame and the
+ * collection's special face) or "silver" (iridescent silver frame and a
+ * glint across the face). Which kind gets which look is per collection.
+ */
+export type CardLook = "gold" | "silver";
+
 type CollectionConfig = {
   name: string;
   shortName: string;
@@ -30,10 +37,15 @@ type CollectionConfig = {
   theme: ThemeId;
   codes: readonly string[];
   codeHelp: string;
+  /** Face of gold cards. */
   specialStyle: SpecialStyle;
   /** Foil cards ("cromadas"). */
   chrome: readonly string[];
   sets: readonly CardSet[];
+  /** Look of specials (F1…). Default "gold". */
+  specialLook?: CardLook;
+  /** Look of chrome cards. Default "silver". */
+  chromeLook?: CardLook;
 };
 
 export const COLLECTIONS = {
@@ -49,6 +61,10 @@ export const COLLECTIONS = {
     /** Human description of the valid codes, for messages (UI copy). */
     codeHelp: "Del 1 al 177, o especiales del F1 al F27.",
     specialStyle: "sun",
+    // In this album the cromadas ("Brilli Brilli") are the showiest cards:
+    // they get the gold look, and the F specials the iridescent silver.
+    specialLook: "silver",
+    chromeLook: "gold",
     chrome: [
       "6", "10", "15", "19", "33", "36", "50", "55", "63", "78", "85", "91",
       "106", "113", "119", "132", "135", "147", "150", "153", "157", "159", "167", "177",
@@ -110,8 +126,16 @@ export type SetPiece = {
   rows: number;
 };
 
-/** What a card is, for drawing it: special, chrome, piece of a set. */
-export type CardInfo = { special: boolean; chrome: boolean; piece: SetPiece | null };
+/**
+ * What a card is (special, chrome, piece of a set) and how it is drawn:
+ * `look` is null for a regular card.
+ */
+export type CardInfo = {
+  special: boolean;
+  chrome: boolean;
+  piece: SetPiece | null;
+  look: CardLook | null;
+};
 
 const cardInfos = new Map<string, Map<string, CardInfo>>(
   Object.entries(COLLECTIONS).map(([slug, c]) => {
@@ -132,20 +156,32 @@ const cardInfos = new Map<string, Map<string, CardInfo>>(
       );
     }
     const infos = new Map(
-      config.codes.map((code) => [
-        code,
-        { special: isSpecialCode(code), chrome: chrome.has(code), piece: pieces.get(code) ?? null },
-      ]),
+      config.codes.map((code): [string, CardInfo] => {
+        const special = isSpecialCode(code);
+        const isChrome = chrome.has(code);
+        const look = special
+          ? (config.specialLook ?? "gold")
+          : isChrome
+            ? (config.chromeLook ?? "silver")
+            : null;
+        return [code, { special, chrome: isChrome, piece: pieces.get(code) ?? null, look }];
+      }),
     );
     return [slug, infos];
   }),
 );
 
-const PLAIN: CardInfo = { special: false, chrome: false, piece: null };
-
 /** How to draw a card of a collection. Unknown codes are plain cards. */
 export function cardInfo(slug: string, code: string): CardInfo {
-  return cardInfos.get(slug)?.get(code) ?? { ...PLAIN, special: isSpecialCode(code) };
+  const special = isSpecialCode(code);
+  return (
+    cardInfos.get(slug)?.get(code) ?? {
+      special,
+      chrome: false,
+      piece: null,
+      look: special ? "gold" : null,
+    }
+  );
 }
 
 /** The sets of a collection, in album order. */

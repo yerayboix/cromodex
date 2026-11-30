@@ -28,9 +28,12 @@ export function frameDelay(seed: string): React.CSSProperties {
   return { "--frame-delay": `-${(h % 30) / 10}s` } as React.CSSProperties;
 }
 
-/** Frame of a card: gold for specials, silver for chrome, wood otherwise. */
+/**
+ * Frame of a card by its look: burnished gold, iridescent silver, or the
+ * `regular` one (wood).
+ */
 export function frameClass(info: CardInfo, regular = "frame-regular") {
-  return info.special ? "frame-special" : info.chrome ? "frame-chrome" : regular;
+  return info.look === "gold" ? "frame-gold" : info.look === "silver" ? "frame-silver" : regular;
 }
 
 /**
@@ -43,14 +46,43 @@ export function faceLook(
   plain: string,
   pieceBg = "bg-parchment",
 ): { className: string; style?: React.CSSProperties } {
-  if (info.special) return { className: "face-special" };
+  if (info.look === "gold") return { className: "face-special" };
   return {
     className: cn(
-      info.chrome ? "face-chrome" : info.piece ? pieceBg : plain,
+      info.look === "silver" ? "face-chrome" : info.piece ? pieceBg : plain,
       info.piece && "face-mural",
     ),
     style: info.piece ? pieceStyle(info.piece) : undefined,
   };
+}
+
+/**
+ * Body of a full card (around the picture, behind the code), with a thin
+ * light rim inside the frame for gold and silver cards.
+ */
+export function bodyClass(info: CardInfo) {
+  if (info.look === "gold") return "card-body-gold text-[#6b3d06]";
+  if (info.look === "silver") return "card-body-silver text-ink";
+  return "bg-parchment text-ink";
+}
+
+/** Colours of the "Cromada" pill on the board, by look. */
+export function lookPillClass(info: CardInfo) {
+  return info.look === "gold" ? "bg-[#f7de8a] text-[#6b3d06]" : "bg-[#dde4ea] text-[#2a3a46]";
+}
+
+/** Dashed outline of an empty album slot, tinted by the card's look. */
+export function emptySlotClass(info: CardInfo) {
+  if (info.look === "gold") return "outline-[#e9c46a]/70 hover:outline-[#e9c46a]";
+  if (info.look === "silver") return "outline-[#dce6ee]/75 hover:outline-[#dce6ee]";
+  return "outline-muted-table/45 hover:outline-muted-table";
+}
+
+/** Code colour in an empty album slot, by look. */
+export function emptySlotText(info: CardInfo) {
+  if (info.look === "gold") return "text-[#e9c46a]";
+  if (info.look === "silver") return "text-[#c9d5de]";
+  return "text-muted-table/80";
 }
 
 /** This piece's slice of its set's shared picture. */
@@ -66,8 +98,8 @@ export function pieceStyle(p: SetPiece): React.CSSProperties {
 
 /** Text colour of the faint code drawn in a picture area. */
 export function ghostClass(info: CardInfo) {
-  if (info.special) return "";
-  return info.chrome ? "text-[#b7bfc2]" : "text-[#d0bc93]";
+  if (info.look === "gold") return "";
+  return info.look === "silver" ? "text-[#b7bfc2]" : "text-[#d0bc93]";
 }
 
 /** Words describing a card's kind, for labels and screen readers (UI copy). */

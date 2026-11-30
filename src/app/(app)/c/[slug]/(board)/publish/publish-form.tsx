@@ -5,10 +5,11 @@ import { Minus, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
+import { frameClass } from "@/components/card-utils";
 import { BigCard } from "@/components/cards";
 import { Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
 import { btnGhost, btnGold, field } from "@/components/ui-classes";
-import { cardCodeError, isSpecialCode, normalizeCardCode } from "@/lib/collections";
+import { cardCodeError, cardInfo, isSpecialCode, normalizeCardCode } from "@/lib/collections";
 import { paths } from "@/lib/paths";
 
 import { publishAction } from "@/app/(app)/c/[slug]/actions";
@@ -39,7 +40,7 @@ export function PublishForm({ slug, initialCode = "" }: { slug: string; initialC
               aria-hidden="true"
               className={cn(
                 "absolute top-1 left-2.5 w-full rotate-6 rounded-xl p-[3px] opacity-70",
-                valid && isSpecialCode(code) ? "frame-special" : "frame-regular",
+                valid ? frameClass(cardInfo(slug, code)) : "frame-regular",
               )}
             >
               <div className="h-[140px] rounded-[9px] bg-panel-2 lg:h-[188px]" />
