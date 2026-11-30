@@ -1,14 +1,21 @@
 /**
  * Checks of src/server/album.ts against the LOCAL Supabase stack.
- * Run: npm run local:check. Uses Ana and Marcos from the local seed and
- * clears their album first; never touches the cloud project.
+ * Run: npm run local:check. Uses Ana, Marcos and Laura from the local seed
+ * and clears their albums first; never touches the cloud project.
  */
 import { and, eq } from "drizzle-orm";
 
 import { getDb } from "../src/db";
-import { albumEntries, collections, profiles } from "../src/db/schema";
-import { addPack, getAlbum, setCopies } from "../src/server/album";
+import { albumEntries, collections, listings, negotiations, profiles } from "../src/db/schema";
+import {
+  type AlbumChange,
+  addPack,
+  getAlbum,
+  getAlbumTradeChanges,
+  setCopies,
+} from "../src/server/album";
 import { TradeError } from "../src/server/errors";
+import { acceptOffer, makeOffer, publishListings } from "../src/server/trading";
 
 const url = process.env.DATABASE_URL ?? "";
 if (!/@(127\.0\.0\.1|localhost):/.test(url)) {
@@ -39,7 +46,8 @@ async function main() {
   const id = (name: string) => users.find((u) => u.displayName.startsWith(name))!.id;
   const ana = id("Ana");
   const marcos = id("Marcos");
-  for (const user of [ana, marcos]) {
+  const laura = id("Laura");
+  for (const user of [ana, marcos, laura]) {
     await db
       .delete(albumEntries)
       .where(and(eq(albumEntries.userId, user), eq(albumEntries.collectionId, col.id)));
@@ -89,6 +97,66 @@ async function main() {
     "another member's pack does not change yours",
     (await getAlbum(ana, col.id))["77"] === 1 && (await getAlbum(marcos, col.id))["77"] === 1,
   );
+
+  // --- accepted trades adjust both albums
+  const publish = async (owner: string, code: string) => {
+    await publishListings({ userId: owner, collectionId: col.id, slug, code, copies: 1 });
+    const all = await db.select().from(listings).where(eq(listings.ownerId, owner));
+    return all.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  };
+  const offer = async (listingId: string, offerer: string, cards: string[]) => {
+    await makeOffer({ userId: offerer, slug, listingId, cards });
+    const rows = await db.select().from(negotiations).where(eq(negotiations.listingId, listingId));
+    return rows.find((n) => n.offererId === offerer && n.status === "open")!;
+  };
+  const has = (changes: AlbumChange[] | null, code: string, before: number, after: number) =>
+    !!changes?.some((c) => c.code === code && c.before === before && c.after === after);
+
+  for (const user of [ana, marcos]) {
+    await db
+      .delete(albumEntries)
+      .where(and(eq(albumEntries.userId, user), eq(albumEntries.collectionId, col.id)));
+  }
+  await setCopies(ana, col.id, slug, "120", 3);
+  await setCopies(ana, col.id, slug, "7", 1);
+  await setCopies(marcos, col.id, slug, "7", 2);
+  await setCopies(marcos, col.id, slug, "45", 1);
+
+  // Ana gives her 120; Marcos gives 7 and 45.
+  const l1 = await publish(ana, "120");
+  const n1 = await offer(l1.id, marcos, ["7", "45"]);
+  const t1 = await acceptOffer(ana, n1.id);
+  const anaAfter = await getAlbum(ana, col.id);
+  const marcosAfter = await getAlbum(marcos, col.id);
+  ok("the owner loses one copy of the card given", anaAfter["120"] === 2, `120 → ${anaAfter["120"]}`);
+  ok("the owner gains a copy of a card they had", anaAfter["7"] === 2, `7 → ${anaAfter["7"]}`);
+  ok("a card received that was missing enters the album", anaAfter["45"] === 1);
+  ok("the offerer loses one copy of a repeat given", marcosAfter["7"] === 1, `7 → ${marcosAfter["7"]}`);
+  ok("giving your only copy keeps it at 1", marcosAfter["45"] === 1, `45 → ${marcosAfter["45"]}`);
+  ok("the offerer receives the listed card", marcosAfter["120"] === 1);
+
+  const anaChanges = await getAlbumTradeChanges(t1, ana);
+  ok(
+    "the owner's changes are recorded",
+    has(anaChanges, "120", 3, 2) && has(anaChanges, "7", 1, 2) && has(anaChanges, "45", 0, 1),
+    JSON.stringify(anaChanges),
+  );
+  const marcosChanges = await getAlbumTradeChanges(t1, marcos);
+  ok(
+    "an unchanged card is not listed",
+    has(marcosChanges, "7", 2, 1) && !marcosChanges?.some((c) => c.code === "45"),
+    JSON.stringify(marcosChanges),
+  );
+  ok("someone outside the trade has no changes", (await getAlbumTradeChanges(t1, laura)) === null);
+
+  // Laura has no album: her trade leaves it empty, Ana's still changes.
+  const l2 = await publish(laura, "130");
+  const n2 = await offer(l2.id, ana, ["7"]);
+  const t2 = await acceptOffer(laura, n2.id);
+  ok("a member without an album is left alone", Object.keys(await getAlbum(laura, col.id)).length === 0);
+  ok("nothing is recorded for them", (await getAlbumTradeChanges(t2, laura)) === null);
+  const ana2 = await getAlbum(ana, col.id);
+  ok("the other side still updates", ana2["7"] === 1 && ana2["130"] === 1);
 
   console.log(failures === 0 ? "\nAll album checks passed." : `\n${failures} album check(s) failed.`);
   process.exit(failures === 0 ? 0 : 1);

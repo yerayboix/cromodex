@@ -215,7 +215,7 @@ export const wanted = app
 /**
  * Each member's private record of the cards they own, typed by hand.
  * One row per card owned; `copies` counts repeats too. Never shown to
- * anyone else and never touched by trades.
+ * anyone else. An accepted trade adjusts it (see albumTradeChanges).
  */
 export const albumEntries = app
   .table(
@@ -234,6 +234,27 @@ export const albumEntries = app
       primaryKey({ columns: [t.userId, t.collectionId, t.cardCode] }),
       check("album_entries_copies_check", sql`${t.copies} between 1 and 99`),
     ],
+  )
+  .enableRLS();
+
+/**
+ * What an accepted trade changed in one member's album, so the "Trato
+ * hecho" screen can show it. Private: only read for that member.
+ */
+export const albumTradeChanges = app
+  .table(
+    "album_trade_changes",
+    {
+      tradeId: uuid()
+        .notNull()
+        .references(() => trades.id, { onDelete: "cascade" }),
+      userId: uuid()
+        .notNull()
+        .references(() => profiles.id, { onDelete: "cascade" }),
+      /** [{ code, before, after }] in copies; 0 = not in the album. */
+      changes: jsonb().notNull(),
+    },
+    (t) => [primaryKey({ columns: [t.tradeId, t.userId] })],
   )
   .enableRLS();
 

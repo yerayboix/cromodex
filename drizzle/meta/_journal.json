@@ -36,6 +36,13 @@
       "when": 1796048568939,
       "tag": "0004_album",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796055006680,
+      "tag": "0005_album_trade_changes",
+      "breakpoints": true
     }
   ]
 }

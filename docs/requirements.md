@@ -67,7 +67,8 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 ## 7b. My album (private)
 
 - Each user keeps a **private record of the cards they own** and how many copies, typed by hand.
-- Nobody else sees it, not even aggregated. It is never updated by trades: the user keeps it.
+- Nobody else sees it, not even aggregated.
+- An **accepted trade updates both albums** in the same transaction: each card given takes one copy off (never below 1, since the copy pasted in the album stays), each card received adds one. Members who have not started an album are left alone. *Trato hecho* says what changed (e.g. *"el 45, nueva y el 7, te quedan 2"*). Trades accepted before this existed were not applied.
 - The album shows every card of the collection; missing ones are empty slots. Filters: all, missing, repeats.
 - *Registrar sobre*: type the codes of a pack (up to 10 at once) and save them together; each one says whether it is new or a repeat.
 - Once the album has at least one card, each card on the board that is not yours says *La tienes* or *Te falta* (only you see it), and the board's *Me faltan* filter shows the cards missing from the album instead of the wanted list.
@@ -80,7 +81,6 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 
 ## 9. Out of scope (for now)
 
-- Syncing the album with trades (it stays manual on purpose).
 - Sticker photos.
 - Statistics.
 - Chat or text messages.

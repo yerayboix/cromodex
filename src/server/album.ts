@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { albumEntries } from "@/db/schema";
+import { albumEntries, albumTradeChanges } from "@/db/schema";
 import { isValidCardCode, normalizeCardCode } from "@/lib/collections";
 
 import { TradeError } from "./errors";
@@ -11,7 +11,8 @@ import { TradeError } from "./errors";
 /*
  * A member's private album: which cards they own and how many copies.
  * Every query filters by the caller's own user id; nothing here is ever
- * read on behalf of someone else, and trades never change it.
+ * read on behalf of someone else. Accepted trades adjust it
+ * (applyTradeToAlbum); everything else is typed by the member.
  */
 
 export const MAX_COPIES = 99;
@@ -72,6 +73,74 @@ export async function addPack(
       target: albumKey,
       set: { copies: sql`least(${albumEntries.copies} + excluded.copies, ${MAX_COPIES})` },
     });
+}
+
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+/** One card's copies before and after a trade; 0 = not in the album. */
+export type AlbumChange = { code: string; before: number; after: number };
+
+/**
+ * Applies an accepted trade to one member's album, inside the trade's
+ * transaction: each card given takes one copy off (never below 1: the one
+ * pasted in the album stays), each card received adds one (and enters the
+ * album if it was missing). Members who have not started an album are left
+ * alone. Records what changed for the "Trato hecho" screen.
+ */
+export async function applyTradeToAlbum(
+  tx: Tx,
+  args: {
+    tradeId: string;
+    userId: string;
+    collectionId: string;
+    give: string[];
+    receive: string[];
+  },
+): Promise<AlbumChange[] | null> {
+  const { tradeId, userId, collectionId, give, receive } = args;
+  const mine = and(eq(albumEntries.userId, userId), eq(albumEntries.collectionId, collectionId));
+  // Lock the member's album rows so two trades closing at once add up.
+  const rows = await tx
+    .select({ code: albumEntries.cardCode, copies: albumEntries.copies })
+    .from(albumEntries)
+    .where(mine)
+    .for("update");
+  if (rows.length === 0) return null;
+
+  const before = new Map(rows.map((r) => [r.code, r.copies]));
+  const after = new Map(before);
+  for (const code of give) {
+    const n = after.get(code);
+    if (n !== undefined) after.set(code, Math.max(1, n - 1));
+  }
+  for (const code of receive) {
+    after.set(code, Math.min((after.get(code) ?? 0) + 1, MAX_COPIES));
+  }
+
+  const changes: AlbumChange[] = [];
+  for (const [code, n] of after) {
+    const was = before.get(code) ?? 0;
+    if (n === was) continue;
+    changes.push({ code, before: was, after: n });
+    await tx
+      .insert(albumEntries)
+      .values({ userId, collectionId, cardCode: code, copies: n })
+      .onConflictDoUpdate({ target: albumKey, set: { copies: n } });
+  }
+  await tx.insert(albumTradeChanges).values({ tradeId, userId, changes });
+  return changes;
+}
+
+/** What a trade changed in the viewer's own album, or null if nothing was recorded. */
+export async function getAlbumTradeChanges(
+  tradeId: string,
+  userId: string,
+): Promise<AlbumChange[] | null> {
+  const [row] = await getDb()
+    .select({ changes: albumTradeChanges.changes })
+    .from(albumTradeChanges)
+    .where(and(eq(albumTradeChanges.tradeId, tradeId), eq(albumTradeChanges.userId, userId)));
+  return row ? (row.changes as AlbumChange[]) : null;
 }
 
 /** Sets how many copies you own; 0 takes the card out of the album. */

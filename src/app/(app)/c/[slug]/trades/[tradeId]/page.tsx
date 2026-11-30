@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { BookOpen } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -9,6 +10,7 @@ import { SwapIcon } from "@/components/icons";
 import { btnGold, btnOutlineTable } from "@/components/ui-classes";
 import { getCurrentUser } from "@/lib/auth";
 import { paths } from "@/lib/paths";
+import { type AlbumChange, getAlbumTradeChanges } from "@/server/album";
 import { getCollection } from "@/server/collections";
 import { getTrade } from "@/server/queries";
 
@@ -35,6 +37,7 @@ async function TradeDone({
   if (!trade) notFound();
   // This screen is for the two people in the trade; others see the log.
   if (!trade.myRole) redirect(paths.log(slug));
+  const albumChanges = await getAlbumTradeChanges(trade.id, user.id);
 
   const iAmOwner = trade.myRole === "owner";
   const otherName = iAmOwner ? trade.offererName : trade.ownerName;
@@ -73,6 +76,15 @@ async function TradeDone({
         <p className="text-[15px] leading-normal text-muted-table lg:text-base">
           Ya aparece en el registro con vuestros nombres. Quedad para daros las cartas.
         </p>
+        {albumChanges && albumChanges.length > 0 && (
+          <p className="text-[15px] leading-normal lg:text-base">
+            <BookOpen aria-hidden="true" className="mr-1.5 inline size-4 align-[-2px] text-gold" />
+            Tu álbum: {albumSummary(albumChanges)}.{" "}
+            <Link href={paths.album(slug)} className="font-bold underline underline-offset-4">
+              Ver tu álbum
+            </Link>
+          </p>
+        )}
       </div>
       <div className="flex w-full flex-col-reverse gap-2 lg:w-auto lg:flex-row">
         <Link href={paths.board(slug)} className={btnOutlineTable}>
@@ -92,6 +104,19 @@ function Side({ name, children }: { name: string; children: React.ReactNode }) {
       <div className="flex h-[132px] items-center lg:h-[200px]">{children}</div>
       <span className="text-[15px] font-extrabold lg:text-lg">{name}</span>
     </div>
+  );
+}
+
+/** "el 45, nueva y el 7, te quedan 2" (UI copy). */
+function albumSummary(changes: AlbumChange[]) {
+  return joinWords(
+    changes.map(({ code, before, after }) =>
+      before === 0
+        ? `el ${code}, nueva`
+        : after < before
+          ? `el ${code}, te ${after === 1 ? "queda 1" : `quedan ${after}`}`
+          : `el ${code}, ahora tienes ${after}`,
+    ),
   );
 }
 

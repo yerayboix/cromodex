@@ -6,6 +6,7 @@ import { getDb } from "@/db";
 import { events, listings, negotiations, proposals, trades } from "@/db/schema";
 import { isValidCardCode, normalizeCardCode } from "@/lib/collections";
 
+import { applyTradeToAlbum } from "./album";
 import { TradeError } from "./errors";
 import { isUuid } from "./ids";
 
@@ -288,6 +289,16 @@ export async function acceptOffer(userId: string, negotiationId: string) {
         offererCards: current.cards,
       })
       .returning({ id: trades.id });
+
+    // Both albums, in user id order so two trades between the same pair
+    // closing at once cannot deadlock on each other's album rows.
+    const sides = [
+      { userId: listing.ownerId, give: [listing.cardCode], receive: current.cards },
+      { userId: neg.offererId, give: current.cards, receive: [listing.cardCode] },
+    ].sort((a, b) => a.userId.localeCompare(b.userId));
+    for (const side of sides) {
+      await applyTradeToAlbum(tx, { ...side, tradeId: trade.id, collectionId: listing.collectionId });
+    }
 
     await tx
       .update(negotiations)

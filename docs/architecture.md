@@ -74,6 +74,7 @@ trades           (id uuid, negotiation_id, listing_id (unique),
 wanted           (user_id, collection_id, card_code)                  -- composite PK
 
 album_entries    (user_id, collection_id, card_code, copies 1..99)    -- composite PK, private
+album_trade_changes (trade_id, user_id, changes jsonb)               -- what a trade did to each album
 
 events           (id uuid, type, payload jsonb, created_at, dispatched_at)   -- outbox
 ```
@@ -114,6 +115,9 @@ BEGIN
   SELECT negotiation … FOR UPDATE      -- status = open and it is the accepter's turn
   SELECT listing … FOR UPDATE          -- status = active
   INSERT trade (owner_id, offerer_id, owner_card, offerer_cards)
+  FOR EACH side, in user_id order (only if they have an album):
+     SELECT album_entries … FOR UPDATE
+     given −1 (floor 1), received +1; INSERT album_trade_changes
   UPDATE negotiation → accepted
   UPDATE listing → traded
   CANCEL the other OPEN negotiations on that listing
