@@ -151,6 +151,30 @@ async function build(db: Executor, type: string, p: Payload): Promise<Notificati
         code: l.code,
       }));
     }
+    case "trade_window.opened": {
+      // Everyone with offers waiting for their answer in that collection.
+      const open = await db
+        .select({
+          turn: negotiations.turn,
+          ownerId: listings.ownerId,
+          offererId: negotiations.offererId,
+        })
+        .from(negotiations)
+        .innerJoin(listings, eq(listings.id, negotiations.listingId))
+        .innerJoin(collections, eq(collections.id, listings.collectionId))
+        .where(and(eq(negotiations.status, "open"), eq(collections.slug, String(p.slug))));
+      const waiting = new Map<string, number>();
+      for (const n of open) {
+        const userId = n.turn === "owner" ? n.ownerId : n.offererId;
+        waiting.set(userId, (waiting.get(userId) ?? 0) + 1);
+      }
+      return [...waiting].map(([userId, count]) => ({
+        kind: "window.opened" as const,
+        userId,
+        slug: String(p.slug),
+        waiting: count,
+      }));
+    }
     default:
       return [];
   }

@@ -2,7 +2,7 @@
  * Notification rules and dispatch against the LOCAL Supabase stack, with the
  * console channel. Run: npm run local:check. Never touches the cloud project.
  */
-import { and, eq, gte, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 
 import { getDb } from "../src/db";
 import {
@@ -15,6 +15,7 @@ import {
   profiles,
 } from "../src/db/schema";
 import { deliver, fanOut, isQuietHours } from "../src/server/notifications/dispatch";
+import { WINDOW_OPENED, recordWindowOpenings } from "../src/server/notifications/windows";
 import {
   acceptOffer,
   counterOffer,
@@ -162,6 +163,47 @@ async function main() {
 
   ok("quiet hours: 02:00 Madrid is silent", isQuietHours(new Date("2026-11-27T01:00:00Z")));
   ok("quiet hours: 12:00 Madrid makes sound", !isQuietHours(new Date("2026-11-27T11:00:00Z")));
+
+  // --- trade window opening (Saturday 00:00 Madrid for this collection)
+  await db
+    .delete(events)
+    .where(and(eq(events.type, WINDOW_OPENED), sql`${events.payload}->>'slug' = ${slug}`));
+  const waitingListing = await (async () => {
+    await publishListings({ userId: marcos, collectionId: col.id, slug, code: "150", copies: 1 });
+    const mine = await db.select().from(listings).where(eq(listings.ownerId, marcos));
+    return mine.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  })();
+  await makeOffer({ userId: laura, slug, listingId: waitingListing.id, cards: ["151"] });
+  await fanOut();
+  while ((await deliver()) > 0);
+
+  const weekday = new Date("2026-12-07T10:00:00Z");
+  ok("no opening is recorded on a weekday", (await recordWindowOpenings(weekday)) === 0);
+  const lateSunday = new Date("2026-12-06T19:00:00Z");
+  ok("an old opening is not announced late", (await recordWindowOpenings(lateSunday)) === 0);
+  const saturdayMorning = new Date("2026-12-05T07:00:00Z");
+  ok("the opening is recorded once", (await recordWindowOpenings(saturdayMorning)) === 1);
+  ok("and not twice", (await recordWindowOpenings(saturdayMorning)) === 0);
+  const windowStart = new Date();
+  await fanOut();
+  const opened = await db
+    .select()
+    .from(notificationDeliveries)
+    .where(
+      and(
+        eq(notificationDeliveries.kind, "window.opened"),
+        gte(notificationDeliveries.createdAt, windowStart),
+      ),
+    );
+  const forMarcos = opened.find((d) => d.userId === marcos);
+  const body = (forMarcos?.message as { body?: string } | undefined)?.body ?? "";
+  ok("whoever has offers waiting is told", !!forMarcos, body);
+  ok("the message counts the offers waiting", /Tienes \d+ ofertas? que ya puedes aceptar/.test(body));
+  ok(
+    "nobody without offers waiting is told",
+    opened.every((d) => d.userId === marcos || d.userId === ana || d.userId === laura),
+  );
+  while ((await deliver()) > 0);
 
   // Leave the wanted lists as they were.
   for (const u of [ana, marcos, laura]) await removeWanted(u, col.id, "F27");

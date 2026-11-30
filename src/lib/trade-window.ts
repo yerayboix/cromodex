@@ -27,6 +27,8 @@ export type TradeWindowState =
       open: boolean;
       /** When it next closes (if open) or opens (if closed). */
       next: WeekTime;
+      /** While open: the slot's start and minutes since then. */
+      opened?: { from: WeekTime; minutesAgo: number };
     };
 
 const WEEK = 7 * 24 * 60;
@@ -86,7 +88,12 @@ export function tradeWindowState(
   const since = (from: number) => (((m - from) % WEEK) + WEEK) % WEEK;
   const current = slots.find((s) => since(s.from) < s.length);
   if (current) {
-    return { enabled: true, open: true, next: format(current.from + current.length - 1) };
+    return {
+      enabled: true,
+      open: true,
+      next: format(current.from + current.length - 1),
+      opened: { from: format(current.from), minutesAgo: since(current.from) },
+    };
   }
   const upcoming = slots.reduce((a, b) =>
     (((a.from - m) % WEEK) + WEEK) % WEEK <= (((b.from - m) % WEEK) + WEEK) % WEEK ? a : b,

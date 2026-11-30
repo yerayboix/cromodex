@@ -75,6 +75,15 @@ export function renderMessage(n: Notification): Message {
         body: "Nadie sabe que la buscas tú.",
         url: base + paths.card(n.slug, n.listingId),
       };
+    case "window.opened":
+      return {
+        title: "Se abre la ventana de tratos",
+        body:
+          n.waiting === 1
+            ? "Tienes 1 oferta que ya puedes aceptar."
+            : `Tienes ${n.waiting} ofertas que ya puedes aceptar.`,
+        url: base + paths.myTrades(n.slug),
+      };
   }
 }
 

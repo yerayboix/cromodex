@@ -60,6 +60,13 @@ export type Notification =
       slug: string;
       listingId: string;
       code: string;
+    }
+  | {
+      /** The trade window opened and offers are waiting for this member. */
+      kind: "window.opened";
+      userId: string;
+      slug: string;
+      waiting: number;
     };
 
 export type NotificationKind = Notification["kind"];

@@ -30,6 +30,12 @@ Code lives in `src/server/notifications/`.
 | `negotiation.withdrawn` | the offerer, only when the owner left | your offer is closed: owner withdrew |
 | `negotiation.cancelled` | the offerer | your offer is closed: card traded, withdrawn or cards given elsewhere |
 | `listing.created` | members with that code in their wanted list (not the publisher) | a card you want is on the table (batched) |
+| `trade_window.opened` | members with offers waiting for their answer in that collection | the trade window is open: you have N offers you can accept |
+
+`trade_window.opened` has no action behind it: each dispatch (after actions and on the
+schedule) checks the clock in `windows.ts` and records one event per opening, keyed by
+collection, day and slot, under an advisory lock so concurrent runs never repeat it. An
+opening older than 12 hours is not announced (say, the first run after a deploy).
 
 Always: never notify the actor, respect each member's topics, and never reveal
 who offers or who owns a card. Names appear only in "trade done".
