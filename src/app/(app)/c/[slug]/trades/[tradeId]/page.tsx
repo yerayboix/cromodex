@@ -12,6 +12,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { paths } from "@/lib/paths";
 import { type AlbumChange, getAlbumTradeChanges } from "@/server/album";
 import { getCollection } from "@/server/collections";
+
+import { setTradeExchangedAction } from "../../actions";
+import { ExchangeToggle } from "../exchange-toggle";
 import { getTrade } from "@/server/queries";
 
 export const metadata: Metadata = { title: "Trato hecho" };
@@ -85,6 +88,16 @@ async function TradeDone({
             </Link>
           </p>
         )}
+        <div className="flex justify-center pt-1">
+          <ExchangeToggle
+            onTable
+            exchanged={trade.exchangedAt !== null}
+            markedBy={
+              trade.exchangedBy === null ? null : trade.exchangedBy === trade.myRole ? "tú" : otherName
+            }
+            setExchanged={setTradeExchangedAction.bind(null, trade.id)}
+          />
+        </div>
       </div>
       <div className="flex w-full flex-col-reverse gap-2 lg:w-auto lg:flex-row">
         <Link href={paths.board(slug)} className={btnOutlineTable}>

@@ -153,7 +153,10 @@ export const proposals = app
 
 // --------------------------------------------------------------- trades
 
-/** Public, immutable log of accepted trades (names revealed here only). */
+/**
+ * Public log of accepted trades (names revealed here only). Immutable except
+ * for marking that the cards were handed over.
+ */
 export const trades = app
   .table(
     "trades",
@@ -177,9 +180,19 @@ export const trades = app
       ownerCard: text().notNull(),
       offererCards: text().array().notNull(),
       acceptedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+      /**
+       * When the two members handed the cards over in person, and which of
+       * them marked it. The only part of a trade that changes later.
+       */
+      exchangedAt: timestamp({ withTimezone: true }),
+      exchangedBy: uuid().references(() => profiles.id),
     },
     (t) => [
       index("trades_accepted_at_idx").on(t.acceptedAt),
+      check(
+        "trades_exchanged_check",
+        sql`(${t.exchangedAt} is null) = (${t.exchangedBy} is null)`,
+      ),
       check(
         "trades_offerer_cards_check",
         sql`cardinality(${t.offererCards}) >= 1`,

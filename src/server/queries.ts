@@ -396,6 +396,9 @@ export type TradeView = {
   acceptedAt: Date;
   /** The viewer's side in this trade, or null. */
   myRole: Party | null;
+  /** When the cards were handed over, and which side marked it. */
+  exchangedAt: Date | null;
+  exchangedBy: Party | null;
 };
 
 const ownerProfile = alias(profiles, "owner_profile");
@@ -412,6 +415,8 @@ function tradeSelect() {
       ownerCard: trades.ownerCard,
       offererCards: trades.offererCards,
       acceptedAt: trades.acceptedAt,
+      exchangedAt: trades.exchangedAt,
+      exchangedBy: trades.exchangedBy,
     })
     .from(trades)
     .innerJoin(listings, eq(listings.id, trades.listingId))
@@ -431,7 +436,28 @@ function toTradeView(r: TradeRow, viewerId: string): TradeView {
     acceptedAt: r.acceptedAt,
     myRole:
       r.ownerId === viewerId ? "owner" : r.offererId === viewerId ? "offerer" : null,
+    exchangedAt: r.exchangedAt,
+    // A side, never the user id.
+    exchangedBy:
+      r.exchangedBy === null ? null : r.exchangedBy === r.ownerId ? "owner" : "offerer",
   };
+}
+
+/** The viewer's own accepted trades, newest first (for Mis tratos). */
+export async function getMyClosedTrades(
+  collectionId: string,
+  viewerId: string,
+): Promise<TradeView[]> {
+  const rows = await tradeSelect()
+    .where(
+      and(
+        eq(listings.collectionId, collectionId),
+        or(eq(trades.ownerId, viewerId), eq(trades.offererId, viewerId)),
+      ),
+    )
+    .orderBy(desc(trades.acceptedAt))
+    .limit(100);
+  return rows.map((r) => toTradeView(r, viewerId));
 }
 
 export async function getTradeLog(

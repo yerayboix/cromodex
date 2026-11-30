@@ -69,7 +69,8 @@ proposals        (id uuid, negotiation_id, by: owner | offerer, seq,
 trades           (id uuid, negotiation_id, listing_id (unique),
                   owner_id, offerer_id,
                   owner_card, offerer_cards text[],
-                  accepted_at)                                        -- public, immutable log
+                  accepted_at,
+                  exchanged_at, exchanged_by)                         -- public log; only the hand-over mark changes
 
 wanted           (user_id, collection_id, card_code)                  -- composite PK
 

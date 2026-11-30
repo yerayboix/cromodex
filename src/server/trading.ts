@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, count, desc, eq, inArray, ne, or } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { events, listings, negotiations, proposals, trades } from "@/db/schema";
@@ -349,6 +349,32 @@ export async function acceptOffer(userId: string, negotiationId: string) {
       await emit(tx, userId, "negotiation.cancelled", { negotiationId: id, reason: "cards.traded" });
     }
     return trade.id;
+  });
+}
+
+/**
+ * Marks (or unmarks) that the cards of a trade were handed over. Either of
+ * the two members can do it, and undo it if they got it wrong.
+ */
+export async function setTradeExchanged(userId: string, tradeId: string, exchanged: boolean) {
+  if (!isUuid(tradeId)) throw new TradeError("Ese trato no existe.");
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .update(trades)
+      .set(
+        exchanged
+          ? { exchangedAt: new Date(), exchangedBy: userId }
+          : { exchangedAt: null, exchangedBy: null },
+      )
+      .where(
+        and(
+          eq(trades.id, tradeId),
+          or(eq(trades.ownerId, userId), eq(trades.offererId, userId)),
+        ),
+      )
+      .returning({ id: trades.id });
+    if (!row) throw new TradeError("Solo las dos personas del trato pueden marcarlo.");
+    await emit(tx, userId, exchanged ? "trade.exchanged" : "trade.unexchanged", { tradeId });
   });
 }
 

@@ -11,7 +11,15 @@ import { sinceLabel } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import { getAlbumCodes } from "@/server/album";
 import { getCollection } from "@/server/collections";
-import { getMyTrades, type MyTradeItem } from "@/server/queries";
+import {
+  getMyClosedTrades,
+  getMyTrades,
+  type MyTradeItem,
+  type TradeView,
+} from "@/server/queries";
+
+import { setTradeExchangedAction } from "../actions";
+import { ExchangeToggle } from "./exchange-toggle";
 
 export const metadata: Metadata = { title: "Mis tratos" };
 
@@ -19,7 +27,7 @@ export default function MyTradesPage({ params }: PageProps<"/c/[slug]/trades">) 
   return (
     <SectionPage
       title="Mis tratos"
-      intro="Tus cartas en la mesa y tus ofertas, en un solo sitio."
+      intro="Tus cartas en la mesa, tus ofertas y tus tratos cerrados, en un solo sitio."
     >
       <Suspense fallback={<SectionSkeleton />}>
         <MyTradesContent params={params} />
@@ -35,12 +43,13 @@ async function MyTradesContent({
 }) {
   const { slug } = await params;
   const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
-  const [{ myTurn, waiting, idleListings }, albumCodes] = await Promise.all([
+  const [{ myTurn, waiting, idleListings }, albumCodes, closed] = await Promise.all([
     getMyTrades(collection.id, slug, user.id),
     getAlbumCodes(user.id, collection.id),
+    getMyClosedTrades(collection.id, user.id),
   ]);
 
-  if (myTurn.length + waiting.length + idleListings.length === 0) {
+  if (myTurn.length + waiting.length + idleListings.length + closed.length === 0) {
     return (
       <div className="flex flex-col items-start gap-3 py-6">
         <p className="max-w-md text-[15px] leading-normal text-muted-table">
@@ -53,30 +62,89 @@ async function MyTradesContent({
     );
   }
 
+  // Hand-overs still to do first, then the done ones.
+  const toHandOver = closed.filter((t) => !t.exchangedAt);
+  const handedOver = closed.filter((t) => t.exchangedAt);
+
   return (
-    <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-3 lg:items-start lg:gap-6">
-      <Group title={`Te toca responder (${myTurn.length})`} highlight>
-        {myTurn.map((t) => (
-          <Row key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
-        ))}
-      </Group>
-      <Group title={`Esperando respuesta (${waiting.length})`}>
-        {waiting.map((t) => (
-          <Row key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
-        ))}
-      </Group>
-      <Group title={`Tus cartas sin ofertas (${idleListings.length})`}>
-        {idleListings.map((l) => (
-          <RowLink
-            key={l.listingId}
-            href={paths.card(slug, l.listingId)}
-            code={l.code}
-            title={`Tu carta ${l.code}`}
-            detail={`En la mesa desde ${sinceLabel(l.createdAt)}`}
-          />
-        ))}
-      </Group>
+    <div className="flex flex-col gap-6 lg:gap-9">
+      <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-3 lg:items-start lg:gap-6">
+        <Group title={`Te toca responder (${myTurn.length})`} highlight>
+          {myTurn.map((t) => (
+            <Row key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
+          ))}
+        </Group>
+        <Group title={`Esperando respuesta (${waiting.length})`}>
+          {waiting.map((t) => (
+            <Row key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
+          ))}
+        </Group>
+        <Group title={`Tus cartas sin ofertas (${idleListings.length})`}>
+          {idleListings.map((l) => (
+            <RowLink
+              key={l.listingId}
+              href={paths.card(slug, l.listingId)}
+              code={l.code}
+              title={`Tu carta ${l.code}`}
+              detail={`En la mesa desde ${sinceLabel(l.createdAt)}`}
+            />
+          ))}
+        </Group>
+      </div>
+
+      {closed.length > 0 && (
+        <section aria-labelledby="closed-trades" className="flex flex-col gap-2 lg:gap-3">
+          <div className="flex flex-col gap-0.5 px-0.5">
+            <h2 id="closed-trades" className="font-display text-lg lg:text-[21px]">
+              Tratos cerrados
+            </h2>
+            <p className="text-[13px] text-muted-table lg:text-sm">
+              {toHandOver.length === 0
+                ? "Ya os habéis dado todas las cartas."
+                : `${toHandOver.length === 1 ? "Falta 1 entrega" : `Faltan ${toHandOver.length} entregas`}. Márcalo cuando os deis las cartas; vale con que lo marque uno de los dos.`}
+            </p>
+          </div>
+          <ul className="grid gap-1.5 lg:grid-cols-2 lg:gap-2.5">
+            {[...toHandOver, ...handedOver].map((t) => (
+              <ClosedRow key={t.id} slug={slug} trade={t} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
+  );
+}
+
+function ClosedRow({ slug, trade: t }: { slug: string; trade: TradeView }) {
+  const iAmOwner = t.myRole === "owner";
+  const otherName = iAmOwner ? t.offererName : t.ownerName;
+  const gave = iAmOwner ? [t.ownerCard] : t.offererCards;
+  const got = iAmOwner ? t.offererCards : [t.ownerCard];
+  const markedBy =
+    t.exchangedBy === null ? null : t.exchangedBy === t.myRole ? "tú" : otherName;
+  return (
+    <li
+      className={cn(
+        "flex flex-col gap-2.5 rounded-xl border px-3 py-2.5 text-ink lg:px-3.5 lg:py-3",
+        t.exchangedAt ? "border-line bg-panel-2" : "border-line bg-parchment",
+      )}
+    >
+      <Link href={paths.trade(slug, t.id)} className="flex items-center gap-3">
+        <MiniCard code={got[0]} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-[15px] font-extrabold">Con {otherName}</span>
+          <span className="truncate text-[13px] text-muted-ink">
+            Das {joinCodes(gave)}, recibes {joinCodes(got)}
+          </span>
+        </span>
+        <ChevronRight className="size-[18px] shrink-0 text-muted-ink" strokeWidth={2.4} />
+      </Link>
+      <ExchangeToggle
+        exchanged={t.exchangedAt !== null}
+        markedBy={markedBy}
+        setExchanged={setTradeExchangedAction.bind(null, t.id)}
+      />
+    </li>
   );
 }
 

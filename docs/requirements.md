@@ -58,6 +58,7 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 - Public to all users.
 - Shows only **accepted** trades, **with names**: *"Pepe ⇄ Laura — 88 for 45 + 15"*, with date.
 - Ongoing negotiations do not appear in the log (they are visible, anonymously, on the board).
+- *Mis tratos* lists your own closed trades, the ones still to hand over first. Either of the two members can mark that the cards were **handed over** (and undo it); both see it and who marked it.
 
 ## 7. Wanted cards
 

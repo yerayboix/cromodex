@@ -16,6 +16,7 @@ import {
   makeOffer,
   publishListings,
   rejectOffer,
+  setTradeExchanged,
   withdrawFromNegotiation,
   withdrawListing,
 } from "@/server/trading";
@@ -140,6 +141,15 @@ export async function acceptOfferAction(
   });
   if (failed) return failed;
   redirect(paths.trade(slug, tradeId));
+}
+
+/** Marks or unmarks that the cards of a trade were handed over. */
+export async function setTradeExchangedAction(
+  tradeId: string,
+  exchanged: boolean,
+): Promise<ActionState> {
+  const user = await getCurrentUser();
+  return (await attempt(() => setTradeExchanged(user.id, tradeId, exchanged === true))) ?? {};
 }
 
 export async function addWantedAction(

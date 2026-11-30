@@ -15,7 +15,13 @@ import {
   setCopies,
 } from "../src/server/album";
 import { TradeError } from "../src/server/errors";
-import { acceptOffer, makeOffer, publishListings } from "../src/server/trading";
+import { getMyClosedTrades, getTrade } from "../src/server/queries";
+import {
+  acceptOffer,
+  makeOffer,
+  publishListings,
+  setTradeExchanged,
+} from "../src/server/trading";
 
 const url = process.env.DATABASE_URL ?? "";
 if (!/@(127\.0\.0\.1|localhost):/.test(url)) {
@@ -157,6 +163,31 @@ async function main() {
   ok("nothing is recorded for them", (await getAlbumTradeChanges(t2, laura)) === null);
   const ana2 = await getAlbum(ana, col.id);
   ok("the other side still updates", ana2["7"] === 1 && ana2["130"] === 1);
+
+  // --- marking that the cards were handed over
+  ok("a new trade is not handed over yet", (await getTrade(t1, col.id, ana))?.exchangedAt === null);
+  await setTradeExchanged(marcos, t1, true);
+  let seen = await getTrade(t1, col.id, ana);
+  ok(
+    "either member can mark it, and the other sees who",
+    seen?.exchangedAt instanceof Date && seen.exchangedBy === "offerer",
+  );
+  await rejects("someone outside the trade cannot mark it", () =>
+    setTradeExchanged(laura, t1, true),
+  );
+  await setTradeExchanged(ana, t1, false);
+  seen = await getTrade(t1, col.id, marcos);
+  ok("either member can undo it", seen?.exchangedAt === null && seen.exchangedBy === null);
+  await rejects("a malformed trade id is rejected", () => setTradeExchanged(ana, "nope", true));
+  const mine = await getMyClosedTrades(col.id, ana);
+  ok(
+    "closed trades list only your own",
+    mine.some((t) => t.id === t1) && mine.some((t) => t.id === t2) && mine.every((t) => t.myRole !== null),
+  );
+  ok(
+    "no user ids leak in closed trades",
+    !JSON.stringify(mine).includes(marcos) && !JSON.stringify(mine).includes(laura),
+  );
 
   console.log(failures === 0 ? "\nAll album checks passed." : `\n${failures} album check(s) failed.`);
   process.exit(failures === 0 ? 0 : 1);
