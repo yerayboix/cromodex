@@ -58,7 +58,8 @@ per collection, so more can be added without structural changes.
 ## Features
 
 - **The table** — every copy is its own card (publishing 3 copies creates 3
-  cards). Filter by *Me faltan* to see only cards from your wanted list.
+  cards). Filter by *Me faltan* to see only cards missing from your album (or,
+  before you start one, cards from your wanted list).
 - **Anonymous negotiations** — each negotiation gets an alias (*Oferta A*,
   *Oferta B*…); nobody can tell whether two offers come from the same person.
 - **Offers and counter-offers** — turn-based, codes only, repeated codes allowed.

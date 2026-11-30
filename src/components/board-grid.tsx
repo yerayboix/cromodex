@@ -39,9 +39,11 @@ export function BoardGrid({
   // When a panel or dialog is open it carries the page heading.
   const Heading = onBoard ? "h1" : "h2";
 
-  // "Me faltan": wanted codes someone else is offering (not your own copies).
+  // "Me faltan": cards someone else offers that are missing from your album;
+  // until you start an album, the codes on your wanted list instead.
   const wanted = new Set(wantedCodes);
-  const cards = missing ? all.filter((c) => !c.isMine && wanted.has(c.code)) : all;
+  const isMissing = (code: string) => (album ? !album.has(code) : wanted.has(code));
+  const cards = missing ? all.filter((c) => !c.isMine && isMissing(c.code)) : all;
 
   if (all.length === 0) return <EmptyBoard slug={slug} Heading={Heading} />;
 
@@ -74,13 +76,15 @@ export function BoardGrid({
       {cards.length === 0 ? (
         <div className="flex flex-col items-start gap-3 py-10">
           <p className="max-w-md text-[15px] leading-normal text-muted-table">
-            Ahora mismo no hay ninguna carta de tu lista en la mesa.
+            {album
+              ? "Ahora mismo no hay en la mesa ninguna carta que te falte en el álbum."
+              : "Ahora mismo no hay ninguna carta de tu lista en la mesa."}
           </p>
           <Link
-            href={paths.wanted(slug)}
+            href={album ? paths.album(slug) : paths.wanted(slug)}
             className="font-bold text-parchment underline underline-offset-4"
           >
-            Revisar tus buscadas
+            {album ? "Ver tu álbum" : "Revisar tus buscadas"}
           </Link>
         </div>
       ) : (

@@ -372,7 +372,7 @@ export async function getWanted(
   };
 }
 
-/** The viewer's own wanted codes (for the "Me faltan" filter). */
+/** The viewer's own wanted codes ("Me faltan" before they start an album). */
 export async function getMyWantedCodes(
   collectionId: string,
   viewerId: string,

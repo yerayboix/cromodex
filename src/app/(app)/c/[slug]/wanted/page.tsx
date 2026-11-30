@@ -40,7 +40,7 @@ async function WantedContent({ params }: { params: PageProps<"/c/[slug]/wanted">
           <h2 id="my-wanted" className="font-display text-lg lg:text-[21px]">
             Tu lista ({mine.length})
           </h2>
-          <span className="text-[13px] text-muted-ink">Se usa en «Me faltan»</span>
+          <span className="text-[13px] text-muted-ink">El grupo ve cuántos buscan cada una</span>
         </div>
         {mine.length > 0 ? (
           <>
@@ -55,8 +55,8 @@ async function WantedContent({ params }: { params: PageProps<"/c/[slug]/wanted">
           </>
         ) : (
           <p className="text-sm leading-normal text-muted-ink">
-            Añade las cartas que te faltan y usa el filtro «Me faltan» de la mesa
-            para encontrarlas.
+            Añade las cartas que buscas. Si conectas Telegram en tu cuenta, te
+            avisamos cuando salgan a la mesa.
           </p>
         )}
         <WantedForm slug={slug} action={addWantedAction.bind(null, slug)} />
