@@ -4,7 +4,7 @@ import { cn } from "cn";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
-import { BigCard, HandCard, MiniCards, joinCodes } from "@/components/cards";
+import { BigCard, HandCard, MiniCards, albumStatus, joinCodes } from "@/components/cards";
 import { SwapIcon } from "@/components/icons";
 import { Modal, SheetHandle } from "@/components/modal";
 import { btnDanger, btnGhost } from "@/components/ui-classes";
@@ -29,6 +29,8 @@ type Props = {
   listingCode: string;
   negotiation: NegotiationView;
   preview: Preview;
+  /** Your album codes for the marks on cards you would receive, or null. */
+  albumCodes: string[] | null;
 };
 
 /** Accept, counter and reject when it is my turn; otherwise, leave. */
@@ -98,6 +100,7 @@ function AcceptDialog({
   listingCode,
   negotiation: n,
   preview,
+  albumCodes,
   onClose,
 }: Props & { onClose: () => void }) {
   const [state, action, pending] = useActionState<ActionState>(
@@ -109,7 +112,12 @@ function AcceptDialog({
   const handCards = (
     <div className="flex items-center [&>*:not(:first-child)]:-ml-4 [&>*:nth-child(odd)]:-rotate-6 [&>*:nth-child(even)]:rotate-5">
       {n.cards.map((c, i) => (
-        <HandCard key={`${c}-${i}`} code={c} size="sm" />
+        <HandCard
+          key={`${c}-${i}`}
+          code={c}
+          size="sm"
+          inAlbum={asOwner ? albumStatus(albumCodes, c) : null}
+        />
       ))}
     </div>
   );
@@ -194,6 +202,7 @@ function RejectDialog({
   listingId,
   listingCode,
   negotiation: n,
+  albumCodes,
   onClose,
 }: Props & { onClose: () => void }) {
   const [state, action, pending] = useActionState<ActionState>(
@@ -208,7 +217,7 @@ function RejectDialog({
       </h2>
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-ink">
         <span>{asOwner ? "Te daban" : "Te pedían"}</span>
-        <MiniCards codes={n.cards} />
+        <MiniCards codes={n.cards} albumCodes={asOwner ? albumCodes : null} />
         <span>{asOwner ? `por tu ${listingCode}` : `por el ${listingCode}`}</span>
       </div>
       <p className="text-[15px] leading-normal">

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { BigCard, MiniCards, joinCodes } from "@/components/cards";
+import { Check, Plus } from "lucide-react";
+
+import { BigCard, MiniCards, albumStatus, joinCodes } from "@/components/cards";
 import { btnOutline, btnPrimary } from "@/components/ui-classes";
 import { getCurrentUser } from "@/lib/auth";
 import { sinceLabel } from "@/lib/format";
@@ -14,6 +16,7 @@ import {
   waitingLabel,
 } from "@/lib/negotiation-copy";
 import { paths } from "@/lib/paths";
+import { getAlbumCodes } from "@/server/album";
 import { getCollection } from "@/server/collections";
 import { getListing, type NegotiationView } from "@/server/queries";
 import { previewAccept } from "@/server/trading";
@@ -36,7 +39,10 @@ export default function CardPage({ params }: PageProps<"/c/[slug]/cards/[id]">) 
 async function CardDetail({ params }: { params: PageProps<"/c/[slug]/cards/[id]">["params"] }) {
   const { slug, id } = await params;
   const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
-  const listing = await getListing(id, collection.id, user.id);
+  const [listing, albumCodes] = await Promise.all([
+    getListing(id, collection.id, user.id),
+    getAlbumCodes(user.id, collection.id),
+  ]);
   if (!listing) notFound();
 
   if (listing.status !== "active") {
@@ -66,6 +72,8 @@ async function CardDetail({ params }: { params: PageProps<"/c/[slug]/cards/[id]"
   );
   const waitingOnMe = negs.filter((n) => n.myTurn).length;
   const hasMyOffer = negs.some((n) => n.myRole === "offerer");
+  // Someone else's card is the one you would receive: is it new for you?
+  const listingInAlbum = isMine ? null : albumStatus(albumCodes, listing.code);
 
   return (
     <CardPanel
@@ -94,6 +102,21 @@ async function CardDetail({ params }: { params: PageProps<"/c/[slug]/cards/[id]"
                   ? "Nadie sabe que es tuya."
                   : "Todas las ofertas son visibles y anónimas."}
               </p>
+              {listingInAlbum !== null && (
+                <p
+                  className={cn(
+                    "flex items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-[13px] font-extrabold",
+                    listingInAlbum ? "bg-parchment text-ink" : "bg-ok text-white",
+                  )}
+                >
+                  {listingInAlbum ? (
+                    <Check aria-hidden="true" className="size-3.5" strokeWidth={3.2} />
+                  ) : (
+                    <Plus aria-hidden="true" className="size-3.5" strokeWidth={3.2} />
+                  )}
+                  {listingInAlbum ? "Ya la tienes en tu álbum" : "Te falta en tu álbum"}
+                </p>
+              )}
             </div>
           </div>
         </>
@@ -109,6 +132,23 @@ async function CardDetail({ params }: { params: PageProps<"/c/[slug]/cards/[id]"
           </span>
         )}
       </div>
+
+      {isMine && albumCodes && negs.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[13px] text-muted-ink">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="flex size-4 items-center justify-center rounded-full bg-ok text-white">
+              <Plus className="size-2.5" strokeWidth={3.6} />
+            </span>
+            Te falta en el álbum
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="flex size-4 items-center justify-center rounded-full bg-ink text-parchment">
+              <Check className="size-2.5" strokeWidth={3.6} />
+            </span>
+            Ya la tienes
+          </span>
+        </p>
+      )}
 
       {negs.length === 0 && (
         <p className="px-1 text-[15px] leading-normal text-muted-ink">
@@ -126,6 +166,7 @@ async function CardDetail({ params }: { params: PageProps<"/c/[slug]/cards/[id]"
           listingCode={listing.code}
           negotiation={n}
           preview={previews.get(n.id) ?? null}
+          albumCodes={albumCodes}
         />
       ))}
 
@@ -147,13 +188,17 @@ function NegotiationCard({
   listingCode,
   negotiation: n,
   preview,
+  albumCodes,
 }: {
   slug: string;
   listingId: string;
   listingCode: string;
   negotiation: NegotiationView;
   preview: Awaited<ReturnType<typeof previewAccept>>;
+  albumCodes: string[] | null;
 }) {
+  // As the owner you would receive these cards; mark the ones you have.
+  const receiving = n.myRole === "owner" ? albumCodes : null;
   return (
     <article
       aria-label={negotiationTitle(n)}
@@ -176,7 +221,7 @@ function NegotiationCard({
       </div>
       <div className="flex items-center gap-2">
         <span className="shrink-0 text-sm text-muted-ink">{proposalLead(n)}</span>
-        <MiniCards codes={n.cards} />
+        <MiniCards codes={n.cards} albumCodes={receiving} />
       </div>
       {n.myRole === "offerer" && n.lastBy === "owner" && n.lastOfferedCards.length > 0 && (
         <p className="text-[13px] text-muted-ink">
@@ -190,6 +235,7 @@ function NegotiationCard({
           listingCode={listingCode}
           negotiation={n}
           preview={preview}
+          albumCodes={albumCodes}
         />
       )}
     </article>

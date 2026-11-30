@@ -1,6 +1,33 @@
 import { cn } from "cn";
+import { Check, Plus } from "lucide-react";
 
 import { isSpecialCode } from "@/lib/collections";
+
+/**
+ * Corner mark from your private album: a check if you already have the
+ * card, a plus if it would be new. `inAlbum` null shows nothing.
+ */
+export function AlbumMark({ inAlbum, className }: { inAlbum: boolean | null; className?: string }) {
+  if (inAlbum === null) return null;
+  const Icon = inAlbum ? Check : Plus;
+  return (
+    <span
+      className={cn(
+        "absolute -top-1.5 -right-1.5 z-[1] flex size-[18px] items-center justify-center rounded-full border-2 border-parchment",
+        inAlbum ? "bg-ink text-parchment" : "bg-ok text-white",
+        className,
+      )}
+    >
+      <Icon aria-hidden="true" className="size-2.5" strokeWidth={3.6} />
+      <span className="sr-only">{inAlbum ? "(ya la tienes)" : "(te falta)"}</span>
+    </span>
+  );
+}
+
+/** Album status of a code, or null when the album is not in use. */
+export function albumStatus(albumCodes: readonly string[] | null | undefined, code: string) {
+  return albumCodes ? albumCodes.includes(code) : null;
+}
 
 /*
  * Card pieces of the theme. Each copy on the table is a card with a frame
@@ -59,12 +86,14 @@ export function HandCard({
   className,
   size = "md",
   isNew = false,
+  inAlbum = null,
 }: {
   code: string;
   className?: string;
   size?: "sm" | "md" | "lg";
   /** Added in this counter-offer: highlighted frame. */
   isNew?: boolean;
+  inAlbum?: boolean | null;
 }) {
   const dims = {
     sm: "w-[54px] h-[76px] text-base",
@@ -74,7 +103,7 @@ export function HandCard({
   return (
     <span
       className={cn(
-        "inline-block shrink-0 rounded-lg p-0.5 shadow-card",
+        "relative inline-block shrink-0 rounded-lg p-0.5 shadow-card",
         isNew ? "bg-gold" : isSpecialCode(code) ? "frame-special" : "bg-wood",
         className,
       )}
@@ -88,6 +117,7 @@ export function HandCard({
       >
         {code}
       </span>
+      <AlbumMark inAlbum={inAlbum} />
     </span>
   );
 }
@@ -97,15 +127,17 @@ export function MiniCard({
   code,
   className,
   size = "md",
+  inAlbum = null,
 }: {
   code: string;
   className?: string;
   size?: "sm" | "md";
+  inAlbum?: boolean | null;
 }) {
   return (
     <span
       className={cn(
-        "inline-block shrink-0 rounded-[5px] p-0.5",
+        "relative inline-block shrink-0 rounded-[5px] p-0.5",
         isSpecialCode(code) ? "frame-special" : "bg-wood",
         className,
       )}
@@ -119,16 +151,23 @@ export function MiniCard({
       >
         {code}
       </span>
+      <AlbumMark inAlbum={inAlbum} />
     </span>
   );
 }
 
-/** A row of mini cards. */
-export function MiniCards({ codes }: { codes: string[] }) {
+/** A row of mini cards; pass `albumCodes` to mark the ones you would receive. */
+export function MiniCards({
+  codes,
+  albumCodes = null,
+}: {
+  codes: string[];
+  albumCodes?: readonly string[] | null;
+}) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {codes.map((c, i) => (
-        <MiniCard key={`${c}-${i}`} code={c} />
+        <MiniCard key={`${c}-${i}`} code={c} inAlbum={albumStatus(albumCodes, c)} />
       ))}
     </span>
   );

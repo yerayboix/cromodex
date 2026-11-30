@@ -30,6 +30,15 @@ export async function getAlbum(
   return Object.fromEntries(rows.map((r) => [r.code, r.copies]));
 }
 
+/**
+ * Codes in your album for the "La tienes / Te falta" marks, or null while
+ * the album is empty (marking every card as missing would be noise).
+ */
+export async function getAlbumCodes(userId: string, collectionId: string) {
+  const codes = Object.keys(await getAlbum(userId, collectionId));
+  return codes.length > 0 ? codes : null;
+}
+
 function checkCode(slug: string, raw: string) {
   const code = normalizeCardCode(raw);
   if (!isValidCardCode(slug, code)) {

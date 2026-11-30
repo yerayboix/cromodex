@@ -4,11 +4,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { MiniCard, joinCodes } from "@/components/cards";
+import { MiniCard, albumStatus, joinCodes } from "@/components/cards";
 import { SectionPage, SectionSkeleton } from "@/components/section-page";
 import { getCurrentUser } from "@/lib/auth";
 import { sinceLabel } from "@/lib/format";
 import { paths } from "@/lib/paths";
+import { getAlbumCodes } from "@/server/album";
 import { getCollection } from "@/server/collections";
 import { getMyTrades, type MyTradeItem } from "@/server/queries";
 
@@ -34,7 +35,10 @@ async function MyTradesContent({
 }) {
   const { slug } = await params;
   const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
-  const { myTurn, waiting, idleListings } = await getMyTrades(collection.id, slug, user.id);
+  const [{ myTurn, waiting, idleListings }, albumCodes] = await Promise.all([
+    getMyTrades(collection.id, slug, user.id),
+    getAlbumCodes(user.id, collection.id),
+  ]);
 
   if (myTurn.length + waiting.length + idleListings.length === 0) {
     return (
@@ -53,12 +57,12 @@ async function MyTradesContent({
     <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-3 lg:items-start lg:gap-6">
       <Group title={`Te toca responder (${myTurn.length})`} highlight>
         {myTurn.map((t) => (
-          <Row key={t.negotiationId} slug={slug} item={t} />
+          <Row key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
         ))}
       </Group>
       <Group title={`Esperando respuesta (${waiting.length})`}>
         {waiting.map((t) => (
-          <Row key={t.negotiationId} slug={slug} item={t} />
+          <Row key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
         ))}
       </Group>
       <Group title={`Tus cartas sin ofertas (${idleListings.length})`}>
@@ -104,11 +108,19 @@ function Group({
   );
 }
 
-function Row({ slug, item: t }: { slug: string; item: MyTradeItem }) {
+function Row({
+  slug,
+  item: t,
+  albumCodes,
+}: {
+  slug: string;
+  item: MyTradeItem;
+  albumCodes: string[] | null;
+}) {
   const cards = joinCodes(t.cards);
   const title =
     t.role === "owner" ? `Oferta ${t.alias} por tu ${t.code}` : `Tu oferta por un ${t.code}`;
-  const detail =
+  let detail =
     t.role === "owner"
       ? t.lastBy === "offerer"
         ? `Te da ${cards}`
@@ -116,6 +128,11 @@ function Row({ slug, item: t }: { slug: string; item: MyTradeItem }) {
       : t.lastBy === "owner"
         ? `Te piden ${cards}`
         : `Ofreces ${cards}`;
+  // As the owner you receive the proposal's cards: say how many are new.
+  if (t.role === "owner" && albumCodes) {
+    const missing = new Set(t.cards.filter((c) => !albumCodes.includes(c))).size;
+    detail += missing === 0 ? ". Ya las tienes" : `. ${missing === 1 ? "1 te falta" : `${missing} te faltan`}`;
+  }
   return (
     <RowLink
       href={paths.card(slug, t.listingId)}
@@ -123,6 +140,8 @@ function Row({ slug, item: t }: { slug: string; item: MyTradeItem }) {
       title={title}
       detail={detail}
       turn={t.myTurn}
+      // As the offerer you would receive the listed card.
+      inAlbum={t.role === "offerer" ? albumStatus(albumCodes, t.code) : null}
     />
   );
 }
@@ -133,12 +152,14 @@ function RowLink({
   title,
   detail,
   turn = false,
+  inAlbum = null,
 }: {
   href: string;
   code: string;
   title: string;
   detail: string;
   turn?: boolean;
+  inAlbum?: boolean | null;
 }) {
   return (
     <li>
@@ -149,7 +170,7 @@ function RowLink({
           turn ? "border-2 border-turn bg-panel" : "border border-line bg-parchment",
         )}
       >
-        <MiniCard code={code} />
+        <MiniCard code={code} inAlbum={inAlbum} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[15px] font-extrabold">{title}</span>
           <span className="truncate text-[13px] text-muted-ink">{detail}</span>
