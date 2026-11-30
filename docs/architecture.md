@@ -122,8 +122,9 @@ BEGIN
   UPDATE negotiation → accepted
   UPDATE listing → traded
   CANCEL the other OPEN negotiations on that listing
-  CANCEL OPEN negotiations of the SAME offerer whose current proposal
-     contains any of the codes handed over in this trade
+  FOR EACH side: free what it can no longer give (src/server/release.ts):
+     with an album, listings and offers beyond copies − 1 − committed;
+     without one, the offerer's other offers giving the same codes
   INSERT events (trade.accepted, negotiation.cancelled × N)
 COMMIT
 ```

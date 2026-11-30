@@ -24,7 +24,10 @@ import {
 
 type Preview = {
   otherOffers: number;
+  /** Your own offers that accepting cancels (they give the same cards). */
   conflicts: { code: string; cards: string[] }[];
+  /** Your own listings that accepting takes off the table. */
+  released: string[];
 } | null;
 
 type Props = {
@@ -141,6 +144,7 @@ function AcceptDialog({
   const listingCard = <BigCard code={listingCode} size="sm" className={asOwner ? "-rotate-4" : "rotate-3"} />;
   const others = preview?.otherOffers ?? 0;
   const conflicts = preview?.conflicts ?? [];
+  const released = preview?.released ?? [];
 
   return (
     <form action={action} className="flex flex-col gap-4 px-5 pt-3 pb-6 lg:gap-4 lg:px-7 lg:pt-6.5 lg:pb-5.5">
@@ -171,34 +175,35 @@ function AcceptDialog({
         </p>
       </div>
 
-      {asOwner
-        ? others > 0 && (
-            <p className="text-sm leading-[1.45] text-muted-ink">
-              {others === 1
-                ? `La otra oferta por tu ${listingCode} se cancelará.`
-                : `Las otras ${others} ofertas por tu ${listingCode} se cancelarán.`}
-            </p>
-          )
-        : (others > 0 || conflicts.length > 0) && (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-extrabold">Además se cancelarán</span>
-              <ul className="flex list-disc flex-col gap-1 pl-4.5 text-sm leading-[1.45] text-[#4f3f2e]">
-                {others > 0 && (
-                  <li>
-                    {others === 1
-                      ? `La otra oferta por esta carta ${listingCode}.`
-                      : `Las otras ${others} ofertas por esta carta ${listingCode}.`}
-                  </li>
-                )}
-                {conflicts.map((c, i) => (
-                  <li key={i}>
-                    Tu oferta por un {c.code}, porque en ella también das {c.cards.length === 1 ? "el" : "los"}{" "}
-                    {joinCodes(c.cards)}.
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+      {(others > 0 || conflicts.length > 0 || released.length > 0) && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-extrabold">Además</span>
+          <ul className="flex list-disc flex-col gap-1 pl-4.5 text-sm leading-[1.45] text-[#4f3f2e]">
+            {others > 0 && (
+              <li>
+                {asOwner
+                  ? others === 1
+                    ? `Se cancelará la otra oferta por tu ${listingCode}.`
+                    : `Se cancelarán las otras ${others} ofertas por tu ${listingCode}.`
+                  : others === 1
+                    ? `Se cancelará la otra oferta por esta carta ${listingCode}.`
+                    : `Se cancelarán las otras ${others} ofertas por esta carta ${listingCode}.`}
+              </li>
+            )}
+            {released.map((code, i) => (
+              <li key={`r${i}`}>
+                Se retirará tu {code} de la mesa: ya no te quedarán repetidas libres para darla.
+              </li>
+            ))}
+            {conflicts.map((c, i) => (
+              <li key={i}>
+                Se cancelará tu oferta por un {c.code}, porque en ella también das{" "}
+                {c.cards.length === 1 ? "el" : "los"} {joinCodes(c.cards)}.
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <ErrorLine state={state} />
 

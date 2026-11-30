@@ -2,10 +2,11 @@
  * Notification rules and dispatch against the LOCAL Supabase stack, with the
  * console channel. Run: npm run local:check. Never touches the cloud project.
  */
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 
 import { getDb } from "../src/db";
 import {
+  albumEntries,
   collections,
   events,
   listings,
@@ -23,6 +24,7 @@ import {
   publishListings,
   rejectOffer,
 } from "../src/server/trading";
+import { setCopies } from "../src/server/album";
 import { addWanted, removeWanted } from "../src/server/wanted";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -55,9 +57,14 @@ async function main() {
 
   // Start clean: earlier events and deliveries are not part of this run;
   // everyone opted in.
-  await fanOut();
+  // Other checks can leave more than one fan-out batch of events behind.
+  while ((await db.select({ id: events.id }).from(events).where(isNull(events.dispatchedAt)).limit(1)).length > 0) {
+    await fanOut();
+  }
   while ((await deliver()) > 0);
   await db.delete(notificationPreferences).where(inArray(notificationPreferences.userId, [ana, marcos, laura]));
+  // Albums left by other checks would free listings on accept: start without.
+  await db.delete(albumEntries).where(inArray(albumEntries.userId, [ana, marcos, laura]));
   const start = new Date();
 
   const latestListing = async (owner: string) => {
@@ -123,10 +130,13 @@ async function main() {
   await makeOffer({ userId: laura, slug, listingId: l.id, cards: ["4"] });
   n = await snapshot();
   await acceptOffer(ana, neg.id, OPEN);
+  // Other checks leave albums behind, so a listing may also be released
+  // (its own notice, checked below): leave those out here.
+  const afterAccept = (await since(n)).filter((s) => !s.endsWith(":listing.released"));
   ok(
     "accepting tells the offerer and closes the other offer",
-    JSON.stringify(await since(n)) === JSON.stringify(["laura:offer.closed", "marcos:trade.done"]),
-    (await since(n)).join(","),
+    JSON.stringify(afterAccept) === JSON.stringify(["laura:offer.closed", "marcos:trade.done"]),
+    afterAccept.join(","),
   );
 
   // --- rejection
@@ -163,6 +173,26 @@ async function main() {
 
   ok("quiet hours: 02:00 Madrid is silent", isQuietHours(new Date("2026-11-27T01:00:00Z")));
   ok("quiet hours: 12:00 Madrid makes sound", !isQuietHours(new Date("2026-11-27T11:00:00Z")));
+
+  // --- a listing freed by someone else's accept tells its owner
+  await setCopies(marcos, col.id, slug, "176", 2);
+  await publishListings({ userId: marcos, collectionId: col.id, slug, code: "176", copies: 1 });
+  await publishListings({ userId: laura, collectionId: col.id, slug, code: "177", copies: 1 });
+  const lauras = await db.select().from(listings).where(and(eq(listings.ownerId, laura), eq(listings.cardCode, "177")));
+  const l177 = lauras.sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime())[0];
+  await makeOffer({ userId: marcos, slug, listingId: l177.id, cards: ["176"] });
+  const [o177] = await db
+    .select()
+    .from(negotiations)
+    .where(and(eq(negotiations.listingId, l177.id), eq(negotiations.status, "open")));
+  n = await snapshot();
+  await acceptOffer(laura, o177.id, OPEN);
+  ok(
+    "the owner of a freed listing is told",
+    (await since(n)).includes("marcos:listing.released"),
+    (await since(n)).join(","),
+  );
+  while ((await deliver()) > 0);
 
   // --- trade window opening (Saturday 00:00 Madrid for this collection)
   await db

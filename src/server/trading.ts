@@ -8,6 +8,7 @@ import { collectionTradeWindow, isValidCardCode, normalizeCardCode } from "@/lib
 import { closedWindowMessage, tradeWindowState } from "@/lib/trade-window";
 
 import { applyTradeToAlbum, revertTradeFromAlbums } from "./album";
+import { planRelease } from "./release";
 import { TradeError } from "./errors";
 import { isUuid } from "./ids";
 
@@ -317,37 +318,46 @@ export async function acceptOffer(userId: string, negotiationId: string, now = n
       "cancelled",
     );
 
-    // The offerer's other open offers in this collection that hand over any
-    // of the codes just given away. No row lock here: closeOpen only updates
-    // rows still open, and the UPDATE takes the lock it needs.
-    const theirs = await tx
-      .select({ id: negotiations.id })
-      .from(negotiations)
-      .innerJoin(listings, eq(listings.id, negotiations.listingId))
-      .where(
-        and(
-          eq(negotiations.offererId, neg.offererId),
-          eq(negotiations.status, "open"),
-          ne(negotiations.id, neg.id),
-          eq(listings.collectionId, listing.collectionId),
-        ),
-      );
-    const given = new Set(current.cards);
-    const conflicting: string[] = [];
-    for (const { id } of theirs) {
-      const p = await currentProposal(tx, id);
-      if (p.cards.some((c) => given.has(c))) conflicting.push(id);
-    }
-    const conflicts = conflicting.length
-      ? await closeOpen(tx, inArray(negotiations.id, conflicting), "cancelled")
-      : [];
-
     await emit(tx, userId, "trade.accepted", { tradeId: trade.id, negotiationId: neg.id, by: party });
     for (const id of sameListing) {
       await emit(tx, userId, "negotiation.cancelled", { negotiationId: id, reason: "listing.traded" });
     }
-    for (const id of conflicts) {
-      await emit(tx, userId, "negotiation.cancelled", { negotiationId: id, reason: "cards.traded" });
+
+    // Each side may have more of the cards it gives "in play" (on the table,
+    // in other offers) than it can still give: free the extra (release.ts).
+    // No row locks needed: the updates below only touch rows still open or
+    // active, and take the locks they need.
+    const sides = [
+      { userId: listing.ownerId, give: [listing.cardCode], isOfferer: false },
+      { userId: neg.offererId, give: current.cards, isOfferer: true },
+    ];
+    for (const side of sides) {
+      const plan = await planRelease(tx, {
+        ...side,
+        collectionId: listing.collectionId,
+        tradeSaved: true,
+        negotiationId: neg.id,
+      });
+      for (const l of plan.listings) {
+        const [taken] = await tx
+          .update(listings)
+          .set({ status: "withdrawn" })
+          .where(and(eq(listings.id, l.id), eq(listings.status, "active")))
+          .returning({ id: listings.id });
+        if (!taken) continue;
+        const closed = await closeOpen(tx, eq(negotiations.listingId, l.id), "cancelled");
+        await emit(tx, userId, "listing.withdrawn", { listingId: l.id });
+        await emit(tx, userId, "listing.released", { listingId: l.id, ownerId: side.userId, code: l.code });
+        for (const id of closed) {
+          await emit(tx, userId, "negotiation.cancelled", { negotiationId: id, reason: "listing.withdrawn" });
+        }
+      }
+      const offers = plan.offers.length
+        ? await closeOpen(tx, inArray(negotiations.id, plan.offers.map((o) => o.id)), "cancelled")
+        : [];
+      for (const id of offers) {
+        await emit(tx, userId, "negotiation.cancelled", { negotiationId: id, reason: "cards.traded" });
+      }
     }
     return trade.id;
   });
@@ -457,33 +467,20 @@ export async function previewAccept(userId: string, negotiationId: string) {
     .where(eq(proposals.negotiationId, neg.id))
     .orderBy(desc(proposals.seq))
     .limit(1);
-  const given = new Set(current[0]?.cards ?? []);
-
-  // Conflicts are only revealed to the offerer: they are their own offers.
-  const conflicts: { code: string; cards: string[] }[] = [];
-  if (neg.offererId === userId) {
-    const theirs = await db
-      .select({ id: negotiations.id, code: listings.cardCode })
-      .from(negotiations)
-      .innerJoin(listings, eq(listings.id, negotiations.listingId))
-      .where(
-        and(
-          eq(negotiations.offererId, userId),
-          eq(negotiations.status, "open"),
-          ne(negotiations.id, neg.id),
-          eq(listings.collectionId, listing.collectionId),
-        ),
-      );
-    for (const t of theirs) {
-      const [p] = await db
-        .select()
-        .from(proposals)
-        .where(eq(proposals.negotiationId, t.id))
-        .orderBy(desc(proposals.seq))
-        .limit(1);
-      const clash = p?.cards.filter((c) => given.has(c)) ?? [];
-      if (clash.length) conflicts.push({ code: t.code, cards: [...new Set(clash)] });
-    }
-  }
-  return { otherOffers, conflicts };
+  // What accepting would free on the viewer's own side only: their offers
+  // and listings, never the other member's.
+  const isOfferer = neg.offererId === userId;
+  const plan = await planRelease(db, {
+    userId,
+    collectionId: listing.collectionId,
+    give: isOfferer ? (current[0]?.cards ?? []) : [listing.cardCode],
+    tradeSaved: false,
+    negotiationId: neg.id,
+    isOfferer,
+  });
+  return {
+    otherOffers,
+    conflicts: plan.offers.map((o) => ({ code: o.code, cards: o.cards })),
+    released: plan.listings.map((l) => l.code),
+  };
 }

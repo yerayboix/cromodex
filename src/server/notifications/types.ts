@@ -62,6 +62,13 @@ export type Notification =
       code: string;
     }
   | {
+      /** Your card left the table on its own: you gave your last free copy. */
+      kind: "listing.released";
+      userId: string;
+      slug: string;
+      code: string;
+    }
+  | {
       /** The trade window opened and offers are waiting for this member. */
       kind: "window.opened";
       userId: string;

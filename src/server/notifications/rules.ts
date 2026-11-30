@@ -120,6 +120,23 @@ async function build(db: Executor, type: string, p: Payload): Promise<Notificati
         },
       ];
     }
+    case "listing.released": {
+      // Only the owner, and only when someone else's accept caused it.
+      const [l] = await db
+        .select({ slug: collections.slug })
+        .from(listings)
+        .innerJoin(collections, eq(collections.id, listings.collectionId))
+        .where(eq(listings.id, String(p.listingId)));
+      if (!l) return [];
+      return [
+        {
+          kind: "listing.released",
+          userId: String(p.ownerId),
+          slug: l.slug,
+          code: String(p.code),
+        },
+      ];
+    }
     case "trade.cancelled": {
       const t = await trade(db, String(p.tradeId));
       if (!t) return [];

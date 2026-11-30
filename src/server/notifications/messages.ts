@@ -84,6 +84,12 @@ export function renderMessage(n: Notification): Message {
         body: "Nadie sabe que la buscas tú.",
         url: base + paths.card(n.slug, n.listingId),
       };
+    case "listing.released":
+      return {
+        title: `Hemos retirado tu ${n.code} de la mesa`,
+        body: "Con el último trato ya no te quedan repetidas libres de esa carta, según tu álbum.",
+        url: base + paths.myTrades(n.slug),
+      };
     case "window.opened":
       return {
         title: "Se abre la ventana de tratos",

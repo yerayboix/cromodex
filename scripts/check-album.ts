@@ -20,6 +20,7 @@ import {
   acceptOffer,
   cancelTrade,
   makeOffer,
+  previewAccept,
   publishListings,
   setTradeExchanged,
 } from "../src/server/trading";
@@ -254,6 +255,75 @@ async function main() {
     "no user ids leak in closed trades",
     !JSON.stringify(mine).includes(marcos) && !JSON.stringify(mine).includes(laura),
   );
+
+  // --- accepting frees what you can no longer give
+  const status = async (listingId: string) =>
+    (await db.select().from(listings).where(eq(listings.id, listingId)))[0]?.status;
+  const negStatus = async (negotiationId: string) =>
+    (await db.select().from(negotiations).where(eq(negotiations.id, negotiationId)))[0]?.status;
+  // Start from a clean table for the codes used here.
+  await db
+    .update(listings)
+    .set({ status: "withdrawn" })
+    .where(
+      and(
+        eq(listings.status, "active"),
+        sql`${listings.cardCode} in ('125','126','127','128','129','130','170','171','172','173','174','175','176')`,
+      ),
+    );
+
+  // Your example: 2 of the 125 (one pasted), one offered and one on the table.
+  await setCopies(ana, col.id, slug, "125", 2);
+  const ana125 = await publish(ana, "125");
+  const m170 = await publish(marcos, "170");
+  const o170 = await offer(m170.id, ana, ["125"]);
+  await acceptOffer(marcos, o170.id, OPEN);
+  ok("your last free copy given: its listing leaves the table", (await status(ana125.id)) === "withdrawn");
+
+  // With 3 copies one repeat is still free: the listing stays.
+  await setCopies(ana, col.id, slug, "126", 3);
+  const ana126 = await publish(ana, "126");
+  const m171 = await publish(marcos, "171");
+  const o171 = await offer(m171.id, ana, ["126"]);
+  await acceptOffer(marcos, o171.id, OPEN);
+  ok("a copy still free keeps its listing", (await status(ana126.id)) === "active");
+
+  // The other way round: your listing goes, your offer giving the same card too.
+  await setCopies(ana, col.id, slug, "127", 2);
+  const ana127 = await publish(ana, "127");
+  const m172 = await publish(marcos, "172");
+  const o172 = await offer(m172.id, ana, ["127"]);
+  const fromLaura = await offer(ana127.id, laura, ["5"]);
+  const preview127 = await previewAccept(ana, fromLaura.id);
+  ok(
+    "the accept preview lists your offer that will be cancelled",
+    preview127?.conflicts.some((c) => c.code === "172" && c.cards.includes("127")) === true,
+  );
+  await acceptOffer(ana, fromLaura.id, OPEN);
+  ok("giving your listed card cancels your offer giving it too", (await negStatus(o172.id)) === "cancelled");
+
+  // Two copies listed but only one free: the other listing goes.
+  await setCopies(ana, col.id, slug, "128", 2);
+  const a = await publish(ana, "128");
+  const b = await publish(ana, "128");
+  const fromLaura128 = await offer(a.id, laura, ["6"]);
+  const preview128 = await previewAccept(ana, fromLaura128.id);
+  ok("the accept preview lists your listing that will leave", preview128?.released.includes("128") === true);
+  await acceptOffer(ana, fromLaura128.id, OPEN);
+  ok("the extra listing of the same card leaves the table", (await status(b.id)) === "withdrawn");
+
+  // Without an album nothing is known: listings stay, the old offer rule holds.
+  const l129a = await publish(laura, "129");
+  const l129b = await publish(laura, "129");
+  const fromMarcos = await offer(l129a.id, marcos, ["7"]);
+  await acceptOffer(laura, fromMarcos.id, OPEN);
+  ok("without an album your other listings stay", (await status(l129b.id)) === "active");
+  const m174 = await publish(marcos, "174");
+  const m175 = await publish(marcos, "175");
+  const lo1 = await offer(m174.id, laura, ["130"]);
+  const lo2 = await offer(m175.id, laura, ["130"]);
+  await acceptOffer(marcos, lo1.id, OPEN);
+  ok("without an album your other offers giving the card are cancelled", (await negStatus(lo2.id)) === "cancelled");
 
   console.log(failures === 0 ? "\nAll album checks passed." : `\n${failures} album check(s) failed.`);
   process.exit(failures === 0 ? 0 : 1);

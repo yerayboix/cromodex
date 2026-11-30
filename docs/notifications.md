@@ -27,6 +27,7 @@ Code lives in `src/server/notifications/`.
 | `negotiation.countered` | the side whose turn it now is | counter-offer received |
 | `trade.accepted` | the side that did **not** accept | trade done (names allowed, as in the log) |
 | `trade.cancelled` | the side that did **not** cancel | the trade was cancelled (and the card is back on the table) |
+| `listing.released` | the owner of a listing freed by someone else's accept | we took your card off the table: no free copies left |
 | `negotiation.rejected` | the other side | your offer is closed: rejected |
 | `negotiation.withdrawn` | the offerer, only when the owner left | your offer is closed: owner withdrew |
 | `negotiation.cancelled` | the offerer | your offer is closed: card traded, withdrawn or cards given elsewhere |

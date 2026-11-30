@@ -59,7 +59,7 @@ An **anonymous** sticker-trading board for a closed group of users. It is not a 
 - On accept:
   1. The trade is **closed and final**.
   2. The listing becomes **traded** and disappears from the board; its other open negotiations are cancelled.
-  3. **Conflicting offers are cancelled:** any other open negotiation in which **the offerer of the accepted deal** is offering **any of the codes** they just handed over is cancelled automatically.
+  3. **What you can no longer give is freed**, for both members of the deal. With an album: per card given, you can still give your copies − 1 (the pasted one) − the copies committed in trades not handed over yet; your listings of that card and your offers giving it beyond that are freed (listings with no offers first, then your newest offers, then listings with offers). Without an album (copies unknown): only the offerer's other offers giving any of the same codes are cancelled, and listings stay. The accept dialog lists what will be freed on your side; the owner of a listing freed by someone else's accept is notified.
   4. The trade is logged with the names of both participants.
 
 ## 6. Trade log
