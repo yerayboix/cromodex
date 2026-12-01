@@ -130,8 +130,8 @@ export function Album({
 
   return (
     <PendingContext value={stock}>
-    <div className="relative flex flex-col gap-5 px-4 pt-4.5 lg:flex-row lg:items-start lg:gap-8 lg:px-9 lg:pt-7.5 motion-safe:animate-[fade-up_180ms_ease-out_both]">
-      <div className="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5">
+    <div className="relative flex flex-col gap-5 px-4 pt-4.5 lg:flex-row lg:items-start lg:gap-8 lg:px-9 lg:pt-7.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5 motion-safe:animate-[fade-up_180ms_ease-out_backwards]">
         <header className="flex flex-col gap-3 px-0.5 lg:gap-3.5 lg:px-0">
           <div className="flex items-end justify-between gap-3">
             <div className="flex flex-col gap-1 lg:gap-1.5">

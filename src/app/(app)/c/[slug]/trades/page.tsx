@@ -72,7 +72,7 @@ async function MyTradesContent({
   const cancelled = closed.filter((t) => t.cancelledAt);
 
   return (
-    <div className="flex flex-col gap-6 lg:gap-9 motion-safe:animate-[fade-up_180ms_ease-out_both]">
+    <div className="flex flex-col gap-6 lg:gap-9 motion-safe:animate-[fade-up_180ms_ease-out_backwards]">
       <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-3 lg:items-start lg:gap-6">
         <Group title={`Te toca responder (${myTurn.length})`} highlight>
           {myTurn.map((t) => (

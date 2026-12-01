@@ -41,7 +41,7 @@ async function LogContent({ params }: { params: PageProps<"/c/[slug]/log">["para
 
   const days = Map.groupBy(log, (t) => dayGroupKey(t.acceptedAt));
   return (
-    <div className="flex max-w-[980px] flex-col gap-3.5 lg:gap-6.5 motion-safe:animate-[fade-up_180ms_ease-out_both]">
+    <div className="flex max-w-[980px] flex-col gap-3.5 lg:gap-6.5 motion-safe:animate-[fade-up_180ms_ease-out_backwards]">
       {[...days.values()].map((trades) => (
         <section key={dayGroupKey(trades[0].acceptedAt)} className="flex flex-col gap-2 lg:gap-2.5">
           <h2 className="px-0.5 text-sm font-extrabold text-muted-table lg:text-[15px]">

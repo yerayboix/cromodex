@@ -133,7 +133,7 @@ export function BoardGrid({
           {cards.map((card, i) => (
             <li
               key={card.id}
-              className="motion-safe:animate-[fade-up_180ms_ease-out_both]"
+              className="motion-safe:animate-[fade-up_180ms_ease-out_backwards]"
               // A short cascade as the table loads (capped, so long tables do not wait).
               style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
             >
