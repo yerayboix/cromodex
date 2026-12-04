@@ -4,12 +4,13 @@ import { cn } from "cn";
 import { X } from "lucide-react";
 import { useActionState, useState } from "react";
 
-import { BigCard, HandCard } from "@/components/cards";
+import { BigCard, HandCard, MiniCard } from "@/components/cards";
 import { CodeField, Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
 import { SwapIcon } from "@/components/icons";
 import { StockNotice } from "@/components/stock-notice";
 import { btnPrimary } from "@/components/ui-classes";
 import { type CardStock, freeRepeats, stockWarning } from "@/lib/card-stock";
+import { cardSortIndex } from "@/lib/collections";
 
 import type { ActionState } from "@/app/(app)/c/[slug]/actions";
 import { ComposerTitle } from "./panel";
@@ -57,12 +58,15 @@ export function CardComposer({
   const [nextKey, setNextKey] = useState(0);
   const isCounter = initialCards.length > 0;
 
+  const addCode = (code: string) => {
+    if (cards.length >= MAX_CARDS) return;
+    setCards((cs) => [...cs, { key: `n${nextKey}`, code, isNew: isCounter }]);
+    setNextKey((k) => k + 1);
+  };
   const add = () => {
     if (cards.length >= MAX_CARDS) return;
     const code = input.take();
-    if (!code) return;
-    setCards((cs) => [...cs, { key: `n${nextKey}`, code, isNew: isCounter }]);
-    setNextKey((k) => k + 1);
+    if (code) addCode(code);
   };
   // A removed card shrinks out before it leaves the hand.
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
@@ -100,6 +104,15 @@ export function CardComposer({
       .slice(free)
       .forEach((c) => flagged.add(c.key));
   }
+
+  // Your spare copies, in album order, to add them without typing.
+  const repeats =
+    stock && listingSide === "receive"
+      ? Object.entries(stock)
+          .map(([code, s]) => ({ code, free: freeRepeats(s.copies, s) }))
+          .filter((r) => r.free > 0 && r.code !== listingCode)
+          .sort((a, b) => cardSortIndex(slug, a.code) - cardSortIndex(slug, b.code))
+      : [];
 
   const hand = (
     <div className="flex flex-wrap items-center justify-center gap-y-3 px-1">
@@ -185,6 +198,41 @@ export function CardComposer({
         {cards.map((c) => (
           <input key={c.key} type="hidden" name="card" value={c.code} />
         ))}
+        {repeats.length > 0 && (
+          <section aria-labelledby="composer-repeats" className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 id="composer-repeats" className="text-sm font-extrabold">
+                Tus repetidas
+              </h3>
+              <span className="text-xs text-muted-ink">Pulsa una para darla</span>
+            </div>
+            <ul className="-mx-5 flex gap-2 overflow-x-auto px-5 pt-2 pb-1 lg:-mx-5.5 lg:flex-wrap lg:overflow-visible lg:px-5.5">
+              {repeats.map(({ code, free }) => {
+                const left = free - (counts.get(code) ?? 0);
+                const off = left <= 0 || cards.length >= MAX_CARDS;
+                return (
+                  <li key={code} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => addCode(code)}
+                      disabled={off}
+                      aria-label={`Dar el ${code}, te quedan ${Math.max(0, left)} repetidas`}
+                      className="relative block transition-[opacity,scale] active:scale-[0.94] disabled:opacity-40"
+                    >
+                      <MiniCard code={code} />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-2 -right-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-parchment bg-ink px-1 text-[10px] font-black text-parchment"
+                      >
+                        ×{Math.max(0, left)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         <CodeField
           id="composer-code"
           label={fieldLabel}
