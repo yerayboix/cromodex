@@ -9,7 +9,7 @@ import { CodeField, Keypad, useCodeInput, useKeypad } from "@/components/code-en
 import { SwapIcon } from "@/components/icons";
 import { StockNotice } from "@/components/stock-notice";
 import { btnPrimary } from "@/components/ui-classes";
-import { type CardStock, freeRepeats, stockWarning } from "@/lib/card-stock";
+import { type CardStock, spareCopies, stockWarning, tableNote } from "@/lib/card-stock";
 import { cardSortIndex } from "@/lib/collections";
 
 import type { ActionState } from "@/app/(app)/c/[slug]/actions";
@@ -90,26 +90,34 @@ export function CardComposer({
   const warnings =
     stock && listingSide === "receive"
       ? [...counts].flatMap(([code, n]) => {
-          const warning = stockWarning(stock, code, n);
+          const warning = stockWarning(stock, code, n, { offering: true });
           return warning ? [{ code, warning }] : [];
+        })
+      : [];
+  // Copies taken from your table listings: fine, just say so.
+  const notes =
+    stock && listingSide === "receive"
+      ? [...counts].flatMap(([code, n]) => {
+          const note = tableNote(stock, code, n);
+          return note ? [{ code, note }] : [];
         })
       : [];
   // The copies beyond what you can spare get a mark.
   const flagged = new Set<string>();
   for (const { code } of warnings) {
     const s = stock?.[code];
-    const free = s ? freeRepeats(s.copies, s) : 0;
+    const free = s ? spareCopies(s) : 0;
     cards
       .filter((c) => c.code === code)
       .slice(free)
       .forEach((c) => flagged.add(c.key));
   }
 
-  // Your spare copies, in album order, to add them without typing.
+  // Your spare copies (table ones too), in album order, to add them without typing.
   const repeats =
     stock && listingSide === "receive"
       ? Object.entries(stock)
-          .map(([code, s]) => ({ code, free: freeRepeats(s.copies, s) }))
+          .map(([code, s]) => ({ code, free: spareCopies(s), listed: Math.min(s.listed, spareCopies(s)) }))
           .filter((r) => r.free > 0 && r.code !== listingCode)
           .sort((a, b) => cardSortIndex(slug, a.code) - cardSortIndex(slug, b.code))
       : [];
@@ -207,7 +215,7 @@ export function CardComposer({
               <span className="text-xs text-muted-ink">Pulsa una para darla</span>
             </div>
             <ul className="-mx-5 flex gap-2 overflow-x-auto px-5 pt-2 pb-1 lg:-mx-5.5 lg:flex-wrap lg:overflow-visible lg:px-5.5">
-              {repeats.map(({ code, free }) => {
+              {repeats.map(({ code, free, listed }) => {
                 const left = free - (counts.get(code) ?? 0);
                 const off = left <= 0 || cards.length >= MAX_CARDS;
                 return (
@@ -216,10 +224,15 @@ export function CardComposer({
                       type="button"
                       onClick={() => addCode(code)}
                       disabled={off}
-                      aria-label={`Dar el ${code}, te quedan ${Math.max(0, left)} repetidas`}
-                      className="relative block transition-[opacity,scale] active:scale-[0.94] disabled:opacity-40"
+                      aria-label={`Dar el ${code}, te quedan ${Math.max(0, left)} repetidas${listed > 0 ? `, ${listed} en la mesa` : ""}`}
+                      className="relative flex flex-col items-center gap-1 transition-[opacity,scale] active:scale-[0.94] disabled:opacity-40"
                     >
                       <MiniCard code={code} />
+                      {listed > 0 && (
+                        <span aria-hidden="true" className="text-[10px] leading-none font-bold text-muted-ink">
+                          {listed === free ? "en la mesa" : `${listed} en mesa`}
+                        </span>
+                      )}
                       <span
                         aria-hidden="true"
                         className="absolute -top-2 -right-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-parchment bg-ink px-1 text-[10px] font-black text-parchment"
@@ -248,6 +261,9 @@ export function CardComposer({
         <Keypad input={input} onAdd={add} />
         {warnings.map(({ code, warning }) => (
           <StockNotice key={code} warning={warning} />
+        ))}
+        {notes.map(({ code, note }) => (
+          <StockNotice key={`t${code}`} warning={note} />
         ))}
         {state.error && (
           <p role="alert" className="text-sm text-danger">
