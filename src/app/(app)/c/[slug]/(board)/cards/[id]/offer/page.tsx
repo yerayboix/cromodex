@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { paths } from "@/lib/paths";
 import { getCollection } from "@/server/collections";
-import { getCardStock, getListing } from "@/server/queries";
+import { spareCodes } from "@/lib/card-stock";
+import { getCardStock, getListing, getOwnerMissing } from "@/server/queries";
 
 import { makeOfferAction } from "@/app/(app)/c/[slug]/actions";
 import { CardComposer } from "../card-composer";
@@ -35,6 +36,7 @@ async function Offer({
   if (!listing) notFound();
   // Your own card or one that left the table: back to the card page.
   if (listing.isMine || listing.status !== "active") redirect(paths.card(slug, id));
+  const ownerMissing = await getOwnerMissing(id, collection.id, spareCodes(stock));
 
   return (
     <CardComposer
@@ -48,6 +50,7 @@ async function Offer({
       submitLabel="Enviar oferta"
       action={makeOfferAction.bind(null, slug, id)}
       stock={stock}
+      ownerMissing={ownerMissing}
     />
   );
 }

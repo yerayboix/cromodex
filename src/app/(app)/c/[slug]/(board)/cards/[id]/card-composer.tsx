@@ -34,9 +34,12 @@ export function CardComposer({
   fieldLabel,
   action,
   stock,
+  ownerMissing = null,
 }: {
   /** Your album and trades, to warn when you offer cards you cannot spare. */
   stock?: Record<string, CardStock>;
+  /** Your repeats the listing's owner lacks; null when they keep no album. */
+  ownerMissing?: string[] | null;
   slug: string;
   title: string;
   intro?: string;
@@ -119,7 +122,13 @@ export function CardComposer({
       ? Object.entries(stock)
           .map(([code, s]) => ({ code, free: spareCopies(s), listed: Math.min(s.listed, spareCopies(s)) }))
           .filter((r) => r.free > 0 && r.code !== listingCode)
-          .sort((a, b) => cardSortIndex(slug, a.code) - cardSortIndex(slug, b.code))
+          // The ones the owner lacks first, then album order.
+          .sort(
+            (a, b) =>
+              Number(ownerMissing?.includes(b.code) ?? false) -
+                Number(ownerMissing?.includes(a.code) ?? false) ||
+              cardSortIndex(slug, a.code) - cardSortIndex(slug, b.code),
+          )
       : [];
 
   const hand = (
@@ -212,22 +221,36 @@ export function CardComposer({
               <h3 id="composer-repeats" className="text-sm font-extrabold">
                 Tus repetidas
               </h3>
-              <span className="text-xs text-muted-ink">Pulsa una para darla</span>
+              {ownerMissing && ownerMissing.length > 0 ? (
+                <span className="flex items-center gap-1.5 text-xs text-muted-ink">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-ok" />
+                  Le falta a quien la publica
+                </span>
+              ) : (
+                <span className="text-xs text-muted-ink">Pulsa una para darla</span>
+              )}
             </div>
-            <ul className="-mx-5 flex gap-2 overflow-x-auto px-5 pt-2 pb-1 lg:-mx-5.5 lg:flex-wrap lg:overflow-visible lg:px-5.5">
+            <ul className="-mx-5 flex gap-3 overflow-x-auto px-5 pt-2 pb-1 lg:-mx-5.5 lg:flex-wrap lg:overflow-visible lg:px-5.5">
               {repeats.map(({ code, free, listed }) => {
                 const left = free - (counts.get(code) ?? 0);
                 const off = left <= 0 || cards.length >= MAX_CARDS;
+                const wanted = ownerMissing?.includes(code) ?? false;
                 return (
                   <li key={code} className="shrink-0">
                     <button
                       type="button"
                       onClick={() => addCode(code)}
                       disabled={off}
-                      aria-label={`Dar el ${code}, te quedan ${Math.max(0, left)} repetidas${listed > 0 ? `, ${listed} en la mesa` : ""}`}
+                      aria-label={`Dar el ${code}${wanted ? ", le falta a quien la publica" : ""}, te quedan ${Math.max(0, left)} repetidas${listed > 0 ? `, ${listed} en la mesa` : ""}`}
                       className="relative flex flex-col items-center gap-1 transition-[opacity,scale] active:scale-[0.94] disabled:opacity-40"
                     >
                       <MiniCard code={code} />
+                      {wanted && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-1 -left-1 size-3 rounded-full border-2 border-parchment bg-ok"
+                        />
+                      )}
                       {listed > 0 && (
                         <span aria-hidden="true" className="text-[10px] leading-none font-bold text-muted-ink">
                           {listed === free ? "en la mesa" : `${listed} en mesa`}

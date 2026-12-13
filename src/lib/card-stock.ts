@@ -29,6 +29,11 @@ export function spareCopies(s: Pick<CardStock, "copies" | "committed">) {
   return Math.max(0, s.copies - 1 - s.committed);
 }
 
+/** Codes with at least one copy you could give in an offer. */
+export function spareCodes(stock: Record<string, CardStock>) {
+  return Object.keys(stock).filter((code) => spareCopies(stock[code]) > 0);
+}
+
 /**
  * Note (UI copy) when an offer gives copies of `code` that are on the table,
  * or null. Not a problem: accepting it takes those listings down.

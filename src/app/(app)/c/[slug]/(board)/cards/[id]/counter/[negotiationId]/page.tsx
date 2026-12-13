@@ -6,7 +6,8 @@ import { joinCodes } from "@/components/card-utils";
 import { getCurrentUser } from "@/lib/auth";
 import { paths } from "@/lib/paths";
 import { getCollection } from "@/server/collections";
-import { getCardStock, getListing } from "@/server/queries";
+import { spareCodes } from "@/lib/card-stock";
+import { getCardStock, getListing, getOwnerMissing } from "@/server/queries";
 
 import { counterOfferAction } from "@/app/(app)/c/[slug]/actions";
 import { CardComposer } from "../../card-composer";
@@ -37,6 +38,8 @@ async function Counter({ params }: { params: Props["params"] }) {
   if (!negotiation || !negotiation.myTurn) redirect(paths.card(slug, id));
 
   const asOwner = negotiation.myRole === "owner";
+  // As the offerer: which of your repeats the owner lacks.
+  const ownerMissing = asOwner ? null : await getOwnerMissing(id, collection.id, spareCodes(stock));
   const current = joinCodes(negotiation.cards);
   return (
     <CardComposer
@@ -59,6 +62,7 @@ async function Counter({ params }: { params: Props["params"] }) {
       submitLabel="Enviar contraoferta"
       action={counterOfferAction.bind(null, slug, id, negotiationId)}
       stock={stock}
+      ownerMissing={ownerMissing}
     />
   );
 }

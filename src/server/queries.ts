@@ -507,6 +507,28 @@ export async function getCardStock(
   return stock;
 }
 
+/**
+ * Of `codes` (the viewer's spare repeats), the ones the owner of a listing
+ * is missing, from the owner's album and the cards on their way to them.
+ * Null when the owner keeps no album. Only answers about `codes`, so the
+ * rest of the owner's album stays private; the owner's id never leaves.
+ */
+export async function getOwnerMissing(
+  listingId: string,
+  collectionId: string,
+  codes: string[],
+): Promise<string[] | null> {
+  if (codes.length === 0 || !isUuid(listingId)) return null;
+  const [listing] = await getDb()
+    .select({ ownerId: listings.ownerId })
+    .from(listings)
+    .where(and(eq(listings.id, listingId), eq(listings.collectionId, collectionId)));
+  if (!listing) return null;
+  const stock = await getCardStock(collectionId, listing.ownerId);
+  if (!Object.values(stock).some((s) => s.copies > 0)) return null;
+  return codes.filter((c) => !stock[c] || stock[c].copies + stock[c].incoming === 0);
+}
+
 /** The viewer's own accepted trades, newest first (for Mis tratos). */
 export async function getMyClosedTrades(
   collectionId: string,
