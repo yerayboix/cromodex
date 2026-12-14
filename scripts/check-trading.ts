@@ -14,6 +14,7 @@ import {
   acceptOffer,
   counterOffer,
   makeOffer,
+  makeSeparateOffers,
   publishListings,
   rejectOffer,
   withdrawFromNegotiation,
@@ -139,6 +140,35 @@ async function main() {
   await withdrawFromNegotiation(ana, n4.id);
   await rejects("closed negotiation cannot be accepted", () => acceptOffer(laura, n4.id), "cerrada");
   await rejects("invalid ids are business errors", () => acceptOffer(laura, "not-a-uuid"));
+
+  // --- separate offers: one per card
+  const l5 = await newListing(laura, "105");
+  const made = await makeSeparateOffers({ userId: ana, slug, listingId: l5.id, cards: ["6", "7", "7"] });
+  const sepNegs = (await db.select().from(negotiations).where(eq(negotiations.listingId, l5.id)))
+    .filter((n) => n.status === "open");
+  ok(
+    "separate offers: one open offer per distinct card",
+    made === 2 && sepNegs.length === 2 && new Set(sepNegs.map((n) => n.alias)).size === 2,
+    `${made} made, aliases ${sepNegs.map((n) => n.alias).join(",")}`,
+  );
+  const again = await makeSeparateOffers({ userId: ana, slug, listingId: l5.id, cards: ["6", "8"] });
+  ok("separate offers skip cards you already offer alone", again === 1);
+  await rejects(
+    "separate offers with nothing new are refused",
+    () => makeSeparateOffers({ userId: ana, slug, listingId: l5.id, cards: ["6", "7"] }),
+    "por separado",
+  );
+  await rejects("separate offers on your own card are refused", () =>
+    makeSeparateOffers({ userId: laura, slug, listingId: l5.id, cards: ["6"] }),
+  );
+  await acceptOffer(laura, sepNegs[0].id);
+  const sepAfter = await db.select().from(negotiations).where(eq(negotiations.listingId, l5.id));
+  ok(
+    "accepting one separate offer cancels the others",
+    sepAfter.filter((n) => n.status === "accepted").length === 1 &&
+      sepAfter.filter((n) => n.status === "open").length === 0,
+    sepAfter.map((n) => `${n.alias}:${n.status}`).join(","),
+  );
 
   // --- trade window (weekends in Madrid for this collection). The local
   // stack turns windows off; these checks turn it back on.

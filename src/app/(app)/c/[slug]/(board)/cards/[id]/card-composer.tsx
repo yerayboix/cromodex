@@ -8,7 +8,7 @@ import { BigCard, HandCard, MiniCard } from "@/components/cards";
 import { CodeField, Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
 import { SwapIcon } from "@/components/icons";
 import { StockNotice } from "@/components/stock-notice";
-import { btnPrimary } from "@/components/ui-classes";
+import { btnOutline, btnPrimary } from "@/components/ui-classes";
 import { type CardStock, spareCopies, stockWarning, tableNote } from "@/lib/card-stock";
 import { cardSortIndex } from "@/lib/collections";
 
@@ -16,6 +16,10 @@ import type { ActionState } from "@/app/(app)/c/[slug]/actions";
 import { ComposerTitle } from "./panel";
 
 const MAX_CARDS = 10;
+
+async function noAction(): Promise<ActionState> {
+  return {};
+}
 
 /**
  * Builds the list of cards the offerer gives: a new offer, or a counter
@@ -35,6 +39,7 @@ export function CardComposer({
   action,
   stock,
   ownerMissing = null,
+  separateAction,
 }: {
   /** Your album and trades, to warn when you offer cards you cannot spare. */
   stock?: Record<string, CardStock>;
@@ -50,6 +55,8 @@ export function CardComposer({
   submitLabel: string;
   fieldLabel: string;
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  /** New offers only: one offer per card the owner lacks (reads "each"). */
+  separateAction?: (prev: ActionState, formData: FormData) => Promise<ActionState>;
 }) {
   const input = useCodeInput(slug);
   const keypad = useKeypad();
@@ -57,7 +64,10 @@ export function CardComposer({
   const [cards, setCards] = useState(() =>
     initialCards.map((code, i) => ({ key: `i${i}`, code, isNew: false })),
   );
-  const [state, formAction, pending] = useActionState(action, {});
+  const [mainState, formAction, mainPending] = useActionState(action, {});
+  const [eachState, eachAction, eachPending] = useActionState(separateAction ?? noAction, {});
+  const pending = mainPending || eachPending;
+  const state = eachState.error ? eachState : mainState;
   const [nextKey, setNextKey] = useState(0);
   const isCounter = initialCards.length > 0;
 
@@ -130,6 +140,10 @@ export function CardComposer({
               cardSortIndex(slug, a.code) - cardSortIndex(slug, b.code),
           )
       : [];
+  // The repeats the owner lacks, to offer each one on its own.
+  const each = separateAction
+    ? repeats.filter((r) => ownerMissing?.includes(r.code)).slice(0, MAX_CARDS).map((r) => r.code)
+    : [];
 
   const hand = (
     <div className="flex flex-wrap items-center justify-center gap-y-3 px-1">
@@ -267,6 +281,25 @@ export function CardComposer({
                 );
               })}
             </ul>
+            {each.length >= 2 && (
+              <div className="flex flex-col gap-1">
+                {each.map((code) => (
+                  <input key={code} type="hidden" name="each" value={code} />
+                ))}
+                <button
+                  type="submit"
+                  formAction={eachAction}
+                  disabled={pending}
+                  className={cn(btnOutline, "h-11 text-[15px]")}
+                >
+                  {eachPending ? "Enviando…" : `Ofrecer las ${each.length} que le faltan, por separado`}
+                </button>
+                <p className="text-xs leading-snug text-muted-ink">
+                  Haces {each.length} ofertas de una carta cada una. Si acepta una, las demás se
+                  cierran.
+                </p>
+              </div>
+            )}
           </section>
         )}
         <CodeField

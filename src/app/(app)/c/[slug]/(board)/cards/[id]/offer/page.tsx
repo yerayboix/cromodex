@@ -8,7 +8,7 @@ import { getCollection } from "@/server/collections";
 import { spareCodes } from "@/lib/card-stock";
 import { getCardStock, getListing, getOwnerMissing } from "@/server/queries";
 
-import { makeOfferAction } from "@/app/(app)/c/[slug]/actions";
+import { makeOfferAction, makeSeparateOffersAction } from "@/app/(app)/c/[slug]/actions";
 import { CardComposer } from "../card-composer";
 import { ComposerSkeleton } from "../panel-skeleton";
 
@@ -51,6 +51,7 @@ async function Offer({
       action={makeOfferAction.bind(null, slug, id)}
       stock={stock}
       ownerMissing={ownerMissing}
+      separateAction={makeSeparateOffersAction.bind(null, slug, id)}
     />
   );
 }

@@ -149,38 +149,88 @@ export async function makeOffer(input: {
   listingId: string;
   cards: string[];
 }) {
-  if (!isUuid(input.listingId)) throw new TradeError("Esta carta ya no está en la mesa.");
   const cards = parseCards(input.slug, input.cards);
-  await getDb().transaction(async (tx) => {
+  await insertOffers(input.userId, input.listingId, [cards]);
+}
+
+/**
+ * One offer per card, each with that card alone: the owner picks one, and
+ * accepting it closes the rest. Cards you already offer alone on this
+ * listing are skipped. Returns how many offers were made.
+ */
+export async function makeSeparateOffers(input: {
+  userId: string;
+  slug: string;
+  listingId: string;
+  cards: string[];
+}) {
+  const codes = [...new Set(parseCards(input.slug, input.cards))];
+  return insertOffers(input.userId, input.listingId, codes.map((c) => [c]), {
+    skipRepeated: true,
+  });
+}
+
+async function insertOffers(
+  userId: string,
+  listingId: string,
+  offers: string[][],
+  { skipRepeated = false } = {},
+) {
+  if (!isUuid(listingId)) throw new TradeError("Esta carta ya no está en la mesa.");
+  return getDb().transaction(async (tx) => {
     // Locking the listing also serializes alias assignment.
     const [listing] = await tx
       .select()
       .from(listings)
-      .where(eq(listings.id, input.listingId))
+      .where(eq(listings.id, listingId))
       .for("update");
     if (!listing || listing.status !== "active") {
       throw new TradeError("Esta carta ya no está en la mesa.");
     }
-    if (listing.ownerId === input.userId) {
+    if (listing.ownerId === userId) {
       throw new TradeError("No puedes ofertar por tu propia carta.");
+    }
+    let toMake = offers;
+    if (skipRepeated) {
+      // The current proposal of each of your open offers on this card.
+      const rows = await tx
+        .select({ negotiationId: proposals.negotiationId, cards: proposals.cards })
+        .from(proposals)
+        .innerJoin(negotiations, eq(negotiations.id, proposals.negotiationId))
+        .where(
+          and(
+            eq(negotiations.listingId, listing.id),
+            eq(negotiations.offererId, userId),
+            eq(negotiations.status, "open"),
+          ),
+        )
+        .orderBy(desc(proposals.seq));
+      const current = new Map<string, string[]>();
+      for (const r of rows) if (!current.has(r.negotiationId)) current.set(r.negotiationId, r.cards);
+      const alone = new Set([...current.values()].filter((c) => c.length === 1).map((c) => c[0]));
+      toMake = offers.filter((cards) => !(cards.length === 1 && alone.has(cards[0])));
+      if (toMake.length === 0) throw new TradeError("Ya ofreces cada una de esas cartas por separado.");
     }
     const [{ n }] = await tx
       .select({ n: count() })
       .from(negotiations)
       .where(eq(negotiations.listingId, listing.id));
-    const [neg] = await tx
-      .insert(negotiations)
-      .values({
-        listingId: listing.id,
-        offererId: input.userId,
-        alias: negotiationAlias(n),
-        turn: "owner",
-      })
-      .returning({ id: negotiations.id });
-    await tx
-      .insert(proposals)
-      .values({ negotiationId: neg.id, by: "offerer", seq: 1, cards });
-    await emit(tx, input.userId, "negotiation.offered", { negotiationId: neg.id, listingId: listing.id, cards });
+    for (const [i, cards] of toMake.entries()) {
+      const [neg] = await tx
+        .insert(negotiations)
+        .values({
+          listingId: listing.id,
+          offererId: userId,
+          alias: negotiationAlias(n + i),
+          turn: "owner",
+        })
+        .returning({ id: negotiations.id });
+      await tx
+        .insert(proposals)
+        .values({ negotiationId: neg.id, by: "offerer", seq: 1, cards });
+      await emit(tx, userId, "negotiation.offered", { negotiationId: neg.id, listingId: listing.id, cards });
+    }
+    return toMake.length;
   });
 }
 

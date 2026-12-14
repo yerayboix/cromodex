@@ -15,6 +15,7 @@ import {
   cancelTrade,
   counterOffer,
   makeOffer,
+  makeSeparateOffers,
   publishListings,
   rejectOffer,
   setTradeExchanged,
@@ -89,6 +90,22 @@ export async function makeOfferAction(
   const user = await getCurrentUser();
   const failed = await attempt(() =>
     makeOffer({ userId: user.id, slug, listingId, cards: cardsFrom(formData) }),
+  );
+  if (failed) return failed;
+  redirect(paths.card(slug, listingId));
+}
+
+/** One offer per card in "each", for the same listed card. */
+export async function makeSeparateOffersAction(
+  slug: string,
+  listingId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await getCurrentUser();
+  const cards = formData.getAll("each").map(String);
+  const failed = await attempt(() =>
+    makeSeparateOffers({ userId: user.id, slug, listingId, cards }),
   );
   if (failed) return failed;
   redirect(paths.card(slug, listingId));
