@@ -40,7 +40,10 @@ export function CardComposer({
   stock,
   ownerMissing = null,
   separateAction,
+  offeredAlone = [],
 }: {
+  /** Cards you already offer on their own for this card: left out of "each". */
+  offeredAlone?: string[];
   /** Your album and trades, to warn when you offer cards you cannot spare. */
   stock?: Record<string, CardStock>;
   /** Your repeats the listing's owner lacks; null when they keep no album. */
@@ -142,8 +145,15 @@ export function CardComposer({
       : [];
   // The repeats the owner lacks, to offer each one on its own.
   const each = separateAction
-    ? repeats.filter((r) => ownerMissing?.includes(r.code)).slice(0, MAX_CARDS).map((r) => r.code)
+    ? repeats
+        .filter((r) => ownerMissing?.includes(r.code) && !offeredAlone.includes(r.code))
+        .slice(0, MAX_CARDS)
+        .map((r) => r.code)
     : [];
+  // Of the ones the owner lacks, how many you already offer on their own.
+  const alreadyAlone = separateAction
+    ? repeats.filter((r) => ownerMissing?.includes(r.code) && offeredAlone.includes(r.code)).length
+    : 0;
 
   const hand = (
     <div className="flex flex-wrap items-center justify-center gap-y-3 px-1">
@@ -281,7 +291,7 @@ export function CardComposer({
                 );
               })}
             </ul>
-            {each.length >= 2 && (
+            {(each.length >= 2 || (each.length === 1 && alreadyAlone > 0)) && (
               <div className="flex flex-col gap-1">
                 {each.map((code) => (
                   <input key={code} type="hidden" name="each" value={code} />
@@ -292,11 +302,21 @@ export function CardComposer({
                   disabled={pending}
                   className={cn(btnOutline, "h-11 text-[15px]")}
                 >
-                  {eachPending ? "Enviando…" : `Ofrecer las ${each.length} que le faltan, por separado`}
+                  {eachPending
+                    ? "Enviando…"
+                    : each.length === 1
+                      ? `Ofrecer también el ${each[0]} por separado`
+                      : alreadyAlone > 0
+                        ? `Ofrecer las otras ${each.length} por separado`
+                        : `Ofrecer las ${each.length} que le faltan, por separado`}
                 </button>
                 <p className="text-xs leading-snug text-muted-ink">
-                  Haces {each.length} ofertas de una carta cada una. Si acepta una, las demás se
-                  cierran.
+                  {alreadyAlone > 0 &&
+                    `Ya ofreces ${alreadyAlone === 1 ? "1 de ellas" : `${alreadyAlone} de ellas`} por separado. `}
+                  {each.length === 1
+                    ? "Es una oferta de una sola carta."
+                    : `Haces ${each.length} ofertas de una carta cada una.`}{" "}
+                  Si acepta una, las demás se cierran.
                 </p>
               </div>
             )}

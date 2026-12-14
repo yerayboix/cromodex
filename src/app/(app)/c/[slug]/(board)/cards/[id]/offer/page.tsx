@@ -37,6 +37,10 @@ async function Offer({
   // Your own card or one that left the table: back to the card page.
   if (listing.isMine || listing.status !== "active") redirect(paths.card(slug, id));
   const ownerMissing = await getOwnerMissing(id, collection.id, spareCodes(stock));
+  // Cards you already offer on their own for this card (open offers).
+  const offeredAlone = listing.negotiations
+    .filter((n) => n.myRole === "offerer" && n.cards.length === 1)
+    .map((n) => n.cards[0]);
 
   return (
     <CardComposer
@@ -52,6 +56,7 @@ async function Offer({
       stock={stock}
       ownerMissing={ownerMissing}
       separateAction={makeSeparateOffersAction.bind(null, slug, id)}
+      offeredAlone={offeredAlone}
     />
   );
 }
