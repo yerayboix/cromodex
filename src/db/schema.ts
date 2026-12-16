@@ -35,6 +35,8 @@ export const negotiationStatus = app.enum("negotiation_status", [
   "rejected",
   "cancelled",
   "withdrawn",
+  /** A week without movement (see src/lib/offer-expiry.ts). */
+  "expired",
 ]);
 
 /** The two sides of a negotiation. */

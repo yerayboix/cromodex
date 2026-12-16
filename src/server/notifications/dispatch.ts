@@ -14,6 +14,8 @@ import { activeChannels, getChannel, type SendResult } from "./channels";
 import { renderMessage, renderWantedBatch } from "./messages";
 import { notificationsFor } from "./rules";
 import { topicOf, type Message } from "./types";
+import { expireStaleOffers } from "../trading";
+
 import { recordWindowOpenings } from "./windows";
 
 /*
@@ -34,8 +36,10 @@ type StoredMessage = Message & { slug: string; code?: string };
 /** Runs both steps; never throws (it runs after responses and on a schedule). */
 export async function dispatchNotifications(): Promise<{ fannedOut: number; sent: number }> {
   try {
-    // A trade window opening has no action behind it: check the clock.
+    // A trade window opening and an offer expiring have no action behind
+    // them: check the clock.
     await recordWindowOpenings();
+    await expireStaleOffers();
     const fannedOut = await fanOut();
     // Without channels there is nothing to deliver (events are still marked
     // dispatched, so enabling a channel later sends no backlog).

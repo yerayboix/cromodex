@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { albumStatus, joinCodes } from "@/components/card-utils";
 import { MiniCard } from "@/components/cards";
+import { ExpiryTag } from "@/components/expiry-tag";
 import { SectionPage, SectionSkeleton } from "@/components/section-page";
 import { TradeWindowNotice } from "@/components/trade-window-notice";
 import { getCurrentUser } from "@/lib/auth";
@@ -217,6 +218,7 @@ function Row({
       code={t.code}
       title={title}
       detail={detail}
+      expiresAt={t.expiresAt}
       turn={t.myTurn}
       // As the offerer you would receive the listed card.
       inAlbum={t.role === "offerer" ? albumStatus(albumCodes, t.code) : null}
@@ -231,6 +233,7 @@ function RowLink({
   detail,
   turn = false,
   inAlbum = null,
+  expiresAt,
 }: {
   href: string;
   code: string;
@@ -238,6 +241,8 @@ function RowLink({
   detail: string;
   turn?: boolean;
   inAlbum?: boolean | null;
+  /** Open offers: when they expire without an answer. */
+  expiresAt?: Date;
 }) {
   return (
     <li>
@@ -252,6 +257,7 @@ function RowLink({
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[15px] font-extrabold">{title}</span>
           <span className="truncate text-[13px] text-muted-ink">{detail}</span>
+          {expiresAt && <ExpiryTag expiresAt={expiresAt} className="mt-0.5" />}
         </span>
         <ChevronRight className="size-[18px] shrink-0 text-muted-ink" strokeWidth={2.4} />
       </Link>

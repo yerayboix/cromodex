@@ -1,0 +1,1 @@
+ALTER TYPE "app"."negotiation_status" ADD VALUE 'expired';

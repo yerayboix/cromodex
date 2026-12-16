@@ -13,7 +13,8 @@ export type ClosedReason =
   | "owner_left"
   | "listing_traded"
   | "listing_withdrawn"
-  | "cards_traded";
+  | "cards_traded"
+  | "expired";
 
 /** Something one member should be told, before choosing words or channels. */
 export type Notification =

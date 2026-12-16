@@ -15,8 +15,10 @@ import {
 } from "@/db/schema";
 import type { CardStock } from "@/lib/card-stock";
 import { cardSortIndex } from "@/lib/collections";
+import { offerExpiresAt } from "@/lib/offer-expiry";
 
 import { isUuid } from "./ids";
+import { notStale } from "./offer-sql";
 
 /*
  * Read side. Every function returns DTOs that never contain another user's
@@ -71,7 +73,7 @@ export async function getBoard(
           negotiations.listingId,
           rows.map((r) => r.id),
         ),
-        eq(negotiations.status, "open"),
+        eq(negotiations.status, "open"), notStale(),
       ),
     );
 
@@ -112,6 +114,8 @@ export type NegotiationView = {
   lastBy: Party;
   /** The offerer's latest own proposal (to show what they offered). */
   lastOfferedCards: string[];
+  /** A week after the current proposal, unless someone answers. */
+  expiresAt: Date;
 };
 
 export type ListingView = {
@@ -153,7 +157,7 @@ export async function getListing(
     })
     .from(negotiations)
     .where(
-      and(eq(negotiations.listingId, listingId), eq(negotiations.status, "open")),
+      and(eq(negotiations.listingId, listingId), eq(negotiations.status, "open"), notStale()),
     )
     .orderBy(asc(negotiations.createdAt));
 
@@ -180,16 +184,20 @@ export async function getListing(
         cards: p?.current.cards ?? [],
         lastBy: p?.current.by ?? "offerer",
         lastOfferedCards: p?.lastByOfferer ?? [],
+        expiresAt: p?.expiresAt ?? new Date(),
       };
     }),
   };
 }
 
-/** Current proposal and the offerer's latest one, per negotiation. */
+/**
+ * Current proposal, the offerer's latest one and when the offer expires
+ * (a week after the current proposal), per negotiation.
+ */
 async function latestProposals(negotiationIds: string[]) {
   const result = new Map<
     string,
-    { current: { cards: string[]; by: Party }; lastByOfferer: string[] }
+    { current: { cards: string[]; by: Party }; lastByOfferer: string[]; expiresAt: Date }
   >();
   if (negotiationIds.length === 0) return result;
   const rows = await getDb()
@@ -197,6 +205,7 @@ async function latestProposals(negotiationIds: string[]) {
       negotiationId: proposals.negotiationId,
       by: proposals.by,
       cards: proposals.cards,
+      createdAt: proposals.createdAt,
     })
     .from(proposals)
     .where(inArray(proposals.negotiationId, negotiationIds))
@@ -206,6 +215,7 @@ async function latestProposals(negotiationIds: string[]) {
     result.set(r.negotiationId, {
       current: { cards: r.cards, by: r.by },
       lastByOfferer: r.by === "offerer" ? r.cards : (prev?.lastByOfferer ?? []),
+      expiresAt: offerExpiresAt(r.createdAt),
     });
   }
   return result;
@@ -223,6 +233,7 @@ export type MyTradeItem = {
   myTurn: boolean;
   cards: string[];
   lastBy: Party;
+  expiresAt: Date;
 };
 
 export type MyTrades = {
@@ -252,7 +263,7 @@ export async function getMyTrades(
       and(
         eq(listings.collectionId, collectionId),
         eq(listings.status, "active"),
-        eq(negotiations.status, "open"),
+        eq(negotiations.status, "open"), notStale(),
         or(eq(listings.ownerId, viewerId), eq(negotiations.offererId, viewerId)),
       ),
     )
@@ -271,6 +282,7 @@ export async function getMyTrades(
       myTurn: n.turn === role,
       cards: p?.current.cards ?? [],
       lastBy: p?.current.by ?? "offerer",
+      expiresAt: p?.expiresAt ?? new Date(),
     };
   });
 
@@ -311,7 +323,7 @@ export async function countMyTurn(
       and(
         eq(listings.collectionId, collectionId),
         eq(listings.status, "active"),
-        eq(negotiations.status, "open"),
+        eq(negotiations.status, "open"), notStale(),
         or(
           and(eq(listings.ownerId, viewerId), eq(negotiations.turn, "owner")),
           and(

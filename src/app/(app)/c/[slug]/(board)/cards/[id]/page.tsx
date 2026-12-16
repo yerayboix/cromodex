@@ -8,6 +8,7 @@ import { Check, Plus } from "lucide-react";
 
 import { albumStatus, joinCodes } from "@/components/card-utils";
 import { BigCard, MiniCards } from "@/components/cards";
+import { ExpiryTag } from "@/components/expiry-tag";
 import { btnOutline, btnPrimary } from "@/components/ui-classes";
 import { getCurrentUser } from "@/lib/auth";
 import { sinceLabel } from "@/lib/format";
@@ -224,6 +225,7 @@ function NegotiationCard({
         <span className="shrink-0 text-sm text-muted-ink">{proposalLead(n)}</span>
         <MiniCards codes={n.cards} albumCodes={receiving} />
       </div>
+      <ExpiryTag expiresAt={n.expiresAt} />
       {n.myRole === "offerer" && n.lastBy === "owner" && n.lastOfferedCards.length > 0 && (
         <p className="text-[13px] text-muted-ink">
           Ofreciste {joinCodes(n.lastOfferedCards)}. El dueño ha contraofertado.

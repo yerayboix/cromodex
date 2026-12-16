@@ -4,16 +4,17 @@ import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { collections, events, listings, negotiations, proposals, trades } from "@/db/schema";
-import { collectionTradeWindow, isValidCardCode, normalizeCardCode } from "@/lib/collections";
-import { closedWindowMessage, tradeWindowState } from "@/lib/trade-window";
-
 import { freeRepeats } from "@/lib/card-stock";
+import { collectionTradeWindow, isValidCardCode, normalizeCardCode } from "@/lib/collections";
+import { OFFER_TTL_DAYS, isExpired, offerExpiresAt } from "@/lib/offer-expiry";
+import { closedWindowMessage, tradeWindowState } from "@/lib/trade-window";
 
 import { applyTradeToAlbum, revertTradeFromAlbums } from "./album";
 import { getCardStock } from "./queries";
 import { planRelease } from "./release";
 import { TradeError } from "./errors";
 import { isUuid } from "./ids";
+import { stale as isStale } from "./offer-sql";
 
 /*
  * Write side. Each function runs in one transaction, locks the rows it
@@ -313,11 +314,14 @@ export async function counterOffer(input: {
   slug: string;
   negotiationId: string;
   cards: string[];
+  /** For tests. */
+  now?: Date;
 }) {
   const cards = parseCards(input.slug, input.cards);
   await getDb().transaction(async (tx) => {
     const { neg, party } = await lockNegotiation(tx, input.userId, input.negotiationId);
     if (neg.turn !== party) throw new TradeError("Ahora no te toca responder.");
+    await assertNotExpired(tx, neg.id, input.now ?? new Date());
     const current = await currentProposal(tx, neg.id);
     if (sameCards(current.cards, cards)) {
       throw new TradeError("Cambia alguna carta antes de enviar la contraoferta.");
@@ -351,6 +355,53 @@ export async function withdrawFromNegotiation(userId: string, negotiationId: str
   });
 }
 
+// ---------------------------------------------------------------- expiry
+
+/**
+ * Closes the open offers with no movement for a week (see
+ * src/lib/offer-expiry.ts) and records one event each, so the side that
+ * was waiting hears about it. Run by the scheduled dispatch; safe to run
+ * concurrently (rows another run or an accept holds are skipped).
+ */
+export async function expireStaleOffers(now = new Date()): Promise<number> {
+  return getDb().transaction(async (tx) => {
+    const stale = await tx
+      .select({ id: negotiations.id, turn: negotiations.turn })
+      .from(negotiations)
+      .where(
+        and(
+          eq(negotiations.status, "open"),
+          isStale(now),
+        ),
+      )
+      .limit(200)
+      .for("update", { skipLocked: true });
+    if (stale.length === 0) return 0;
+    await tx
+      .update(negotiations)
+      .set({ status: "expired", closedAt: now })
+      .where(inArray(negotiations.id, stale.map((n) => n.id)));
+    // No actor: nobody did it, so nobody is left out of the notices.
+    await tx.insert(events).values(
+      stale.map((n) => ({
+        type: "negotiation.expired",
+        payload: { negotiationId: n.id, turn: n.turn },
+      })),
+    );
+    return stale.length;
+  });
+}
+
+/** Counters and accepts on an offer past its week are refused. */
+async function assertNotExpired(tx: Tx, negotiationId: string, now: Date) {
+  const current = await currentProposal(tx, negotiationId);
+  if (current && isExpired(offerExpiresAt(current.createdAt), now)) {
+    throw new TradeError(
+      `Esta oferta ha caducado: llevaba ${OFFER_TTL_DAYS} días sin moverse.`,
+    );
+  }
+}
+
 // ---------------------------------------------------------------- accept
 
 /**
@@ -362,6 +413,7 @@ export async function acceptOffer(userId: string, negotiationId: string, now = n
   return getDb().transaction(async (tx) => {
     const { neg, listing, party } = await lockNegotiation(tx, userId, negotiationId);
     if (neg.turn !== party) throw new TradeError("Ahora no te toca responder.");
+    await assertNotExpired(tx, neg.id, now);
     const [collection] = await tx
       .select({ slug: collections.slug })
       .from(collections)

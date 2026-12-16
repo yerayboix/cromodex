@@ -3,16 +3,28 @@
  * stack. Run: npm run local:check. Creates its own listings; never touches
  * the cloud project (the URL guard below refuses anything non-local).
  */
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { getDb } from "../src/db";
-import { collections, listings, negotiations, profiles, trades } from "../src/db/schema";
+import {
+  collections,
+  events,
+  listings,
+  negotiations,
+  profiles,
+  proposals,
+  trades,
+} from "../src/db/schema";
+import { renderMessage } from "../src/server/notifications/messages";
+import { notificationsFor } from "../src/server/notifications/rules";
+import { getListing } from "../src/server/queries";
 import { collectionTradeWindow } from "../src/lib/collections";
 import { tradeWindowState } from "../src/lib/trade-window";
 import { TradeError } from "../src/server/errors";
 import {
   acceptOffer,
   counterOffer,
+  expireStaleOffers,
   makeOffer,
   makeSeparateOffers,
   publishListings,
@@ -168,6 +180,77 @@ async function main() {
     sepAfter.filter((n) => n.status === "accepted").length === 1 &&
       sepAfter.filter((n) => n.status === "open").length === 0,
     sepAfter.map((n) => `${n.alias}:${n.status}`).join(","),
+  );
+
+  // --- offers expire after a week without movement
+  const DAY = 24 * 60 * 60 * 1000;
+  const backdate = async (negotiationId: string, seq: number, days: number) => {
+    await db
+      .update(proposals)
+      .set({ createdAt: new Date(Date.now() - days * DAY) })
+      .where(and(eq(proposals.negotiationId, negotiationId), eq(proposals.seq, seq)));
+  };
+  const l6 = await newListing(laura, "106");
+  await makeOffer({ userId: ana, slug, listingId: l6.id, cards: ["6"] });
+  const old = await openNeg(l6.id, ana);
+  await makeOffer({ userId: marcos, slug, listingId: l6.id, cards: ["7"] });
+  const counteredNeg = await openNeg(l6.id, marcos);
+  await counterOffer({ userId: laura, slug, negotiationId: counteredNeg.id, cards: ["7", "8"] });
+  await backdate(old.id, 1, 8);
+  await backdate(counteredNeg.id, 1, 10);
+  await backdate(counteredNeg.id, 2, 3);
+  await rejects("an offer a week old cannot be accepted", () => acceptOffer(laura, old.id), "caducado");
+  await rejects(
+    "an offer a week old cannot be countered",
+    () => counterOffer({ userId: laura, slug, negotiationId: old.id, cards: ["9"] }),
+    "caducado",
+  );
+  const view = await getListing(l6.id, col.id, laura);
+  ok(
+    "a stale offer no longer shows on the card",
+    view?.negotiations.length === 1 && view.negotiations[0].id === counteredNeg.id,
+    view?.negotiations.map((n) => n.alias).join(","),
+  );
+  const expiresIn = (view?.negotiations[0].expiresAt.getTime() ?? 0) - Date.now();
+  ok("a counter restarts the week", expiresIn > 3.9 * DAY && expiresIn < 4.1 * DAY);
+  const expiredCount = await expireStaleOffers();
+  const [oldAfter] = await db.select().from(negotiations).where(eq(negotiations.id, old.id));
+  const [counteredAfter] = await db.select().from(negotiations).where(eq(negotiations.id, counteredNeg.id));
+  ok(
+    "the job expires stale offers only",
+    expiredCount >= 1 && oldAfter.status === "expired" && oldAfter.closedAt !== null && counteredAfter.status === "open",
+    `${expiredCount} expired, old ${oldAfter.status}, countered ${counteredAfter.status}`,
+  );
+  const [expiredEvent] = await db
+    .select()
+    .from(events)
+    .where(and(eq(events.type, "negotiation.expired"), sql`${events.payload}->>'negotiationId' = ${old.id}`));
+  const notices = expiredEvent ? await notificationsFor(db, expiredEvent) : [];
+  ok(
+    "the offerer hears that the offer expired",
+    notices.length === 1 &&
+      notices[0].userId === ana &&
+      notices[0].kind === "offer.closed" &&
+      notices[0].reason === "expired",
+    JSON.stringify(notices.map((n) => n.kind)),
+  );
+  ok(
+    "the expiry notice reads well",
+    notices[0] ? renderMessage(notices[0]).body.includes("caducado") : false,
+    notices[0] ? renderMessage(notices[0]).body : "",
+  );
+  // A counter nobody answered: the owner who was waiting is told.
+  await backdate(counteredNeg.id, 2, 8);
+  await expireStaleOffers();
+  const [counterEvent] = await db
+    .select()
+    .from(events)
+    .where(and(eq(events.type, "negotiation.expired"), sql`${events.payload}->>'negotiationId' = ${counteredNeg.id}`));
+  const ownerNotices = counterEvent ? await notificationsFor(db, counterEvent) : [];
+  ok(
+    "an unanswered counter tells the owner",
+    ownerNotices.length === 1 && ownerNotices[0].userId === laura,
+    JSON.stringify(ownerNotices.map((n) => n.userId === laura)),
   );
 
   // --- trade window (weekends in Madrid for this collection). The local

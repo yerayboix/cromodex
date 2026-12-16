@@ -1,5 +1,7 @@
 import { paths } from "@/lib/paths";
 
+import { OFFER_TTL_DAYS } from "@/lib/offer-expiry";
+
 import type { ClosedReason, Message, Notification } from "./types";
 
 /*
@@ -25,6 +27,7 @@ const CLOSED: Record<ClosedReason, string> = {
   listing_traded: "la carta se ha cambiado con otra persona",
   listing_withdrawn: "el dueño ha retirado la carta",
   cards_traded: "ya has dado esas cartas en otro trato",
+  expired: `ha caducado tras ${OFFER_TTL_DAYS} días sin respuesta. Puedes volver a ofertar`,
 };
 
 export function renderMessage(n: Notification): Message {
@@ -70,7 +73,10 @@ export function renderMessage(n: Notification): Message {
       return n.role === "owner"
         ? {
             title: `Una oferta por tu ${n.code} se ha cerrado`,
-            body: "Han rechazado tu contraoferta.",
+            body:
+              n.reason === "expired"
+                ? `Ha caducado: no han respondido a tu contraoferta en ${OFFER_TTL_DAYS} días.`
+                : "Han rechazado tu contraoferta.",
             url: base + paths.card(n.slug, n.listingId),
           }
         : {

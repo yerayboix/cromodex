@@ -96,6 +96,24 @@ async function build(db: Executor, type: string, p: Payload): Promise<Notificati
       if (!n) return [];
       return [closedForOfferer(n, "owner_left")];
     }
+    case "negotiation.expired": {
+      // Tell the side that was waiting for an answer that never came.
+      const n = await negotiation(db, String(p.negotiationId));
+      if (!n) return [];
+      const waiting = other(p.turn as Party);
+      if (waiting === "offerer") return [closedForOfferer(n, "expired")];
+      return [
+        {
+          kind: "offer.closed",
+          userId: n.ownerId,
+          role: "owner",
+          reason: "expired",
+          slug: n.slug,
+          listingId: n.listingId,
+          code: n.code,
+        },
+      ];
+    }
     case "negotiation.cancelled": {
       const reason = CANCEL_REASONS[String(p.reason)];
       const n = await negotiation(db, String(p.negotiationId));
