@@ -7,7 +7,10 @@ import { collections, events, listings, negotiations, proposals, trades } from "
 import { collectionTradeWindow, isValidCardCode, normalizeCardCode } from "@/lib/collections";
 import { closedWindowMessage, tradeWindowState } from "@/lib/trade-window";
 
+import { freeRepeats } from "@/lib/card-stock";
+
 import { applyTradeToAlbum, revertTradeFromAlbums } from "./album";
+import { getCardStock } from "./queries";
 import { planRelease } from "./release";
 import { TradeError } from "./errors";
 import { isUuid } from "./ids";
@@ -99,6 +102,36 @@ export async function publishListings(input: {
       await emit(tx, input.userId, "listing.created", { listingId: r.id, cardCode: code });
     }
   });
+}
+
+/**
+ * Publishes every repeat you have that is not on the table yet: per card,
+ * your album copies minus the pasted one, the committed and the listed
+ * (at most MAX_COPIES each). Returns how many cards went to the table.
+ */
+export async function publishAllRepeats(input: {
+  userId: string;
+  collectionId: string;
+}): Promise<number> {
+  const stock = await getCardStock(input.collectionId, input.userId);
+  const rows = Object.entries(stock).flatMap(([code, s]) =>
+    Array.from({ length: Math.min(MAX_COPIES, freeRepeats(s.copies, s)) }, () => ({
+      collectionId: input.collectionId,
+      ownerId: input.userId,
+      cardCode: code,
+    })),
+  );
+  if (rows.length === 0) throw new TradeError("Ya tienes en la mesa todas tus repetidas.");
+  await getDb().transaction(async (tx) => {
+    const made = await tx
+      .insert(listings)
+      .values(rows)
+      .returning({ id: listings.id, cardCode: listings.cardCode });
+    for (const r of made) {
+      await emit(tx, input.userId, "listing.created", { listingId: r.id, cardCode: r.cardCode });
+    }
+  });
+  return rows.length;
 }
 
 export async function withdrawListing(userId: string, listingId: string) {

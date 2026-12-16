@@ -4,7 +4,8 @@ import { cn } from "cn";
 import { X } from "lucide-react";
 import { useActionState, useState } from "react";
 
-import { BigCard, HandCard, MiniCard } from "@/components/cards";
+import { BigCard, HandCard } from "@/components/cards";
+import { RepeatChip, RepeatRow } from "@/components/repeat-chip";
 import { CodeField, Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
 import { SwapIcon } from "@/components/icons";
 import { StockNotice } from "@/components/stock-notice";
@@ -254,43 +255,24 @@ export function CardComposer({
                 <span className="text-xs text-muted-ink">Pulsa una para darla</span>
               )}
             </div>
-            <ul className="-mx-5 flex gap-3 overflow-x-auto px-5 pt-2 pb-1 lg:-mx-5.5 lg:flex-wrap lg:overflow-visible lg:px-5.5">
+            <RepeatRow>
               {repeats.map(({ code, free, listed }) => {
                 const left = free - (counts.get(code) ?? 0);
-                const off = left <= 0 || cards.length >= MAX_CARDS;
                 const wanted = ownerMissing?.includes(code) ?? false;
                 return (
-                  <li key={code} className="shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => addCode(code)}
-                      disabled={off}
-                      aria-label={`Dar el ${code}${wanted ? ", le falta a quien la publica" : ""}, te quedan ${Math.max(0, left)} repetidas${listed > 0 ? `, ${listed} en la mesa` : ""}`}
-                      className="relative flex flex-col items-center gap-1 transition-[opacity,scale] active:scale-[0.94] disabled:opacity-40"
-                    >
-                      <MiniCard code={code} />
-                      {wanted && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -top-1 -left-1 size-3 rounded-full border-2 border-parchment bg-ok"
-                        />
-                      )}
-                      {listed > 0 && (
-                        <span aria-hidden="true" className="text-[10px] leading-none font-bold text-muted-ink">
-                          {listed === free ? "en la mesa" : `${listed} en mesa`}
-                        </span>
-                      )}
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-2 -right-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-parchment bg-ink px-1 text-[10px] font-black text-parchment"
-                      >
-                        ×{Math.max(0, left)}
-                      </span>
-                    </button>
-                  </li>
+                  <RepeatChip
+                    key={code}
+                    code={code}
+                    count={left}
+                    dot={wanted}
+                    note={listed > 0 ? (listed === free ? "en la mesa" : `${listed} en mesa`) : undefined}
+                    disabled={left <= 0 || cards.length >= MAX_CARDS}
+                    onClick={() => addCode(code)}
+                    label={`Dar el ${code}${wanted ? ", le falta a quien la publica" : ""}, te quedan ${Math.max(0, left)} repetidas${listed > 0 ? `, ${listed} en la mesa` : ""}`}
+                  />
                 );
               })}
-            </ul>
+            </RepeatRow>
             {(each.length >= 2 || (each.length === 1 && alreadyAlone > 0)) && (
               <div className="flex flex-col gap-1">
                 {each.map((code) => (

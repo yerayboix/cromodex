@@ -7,14 +7,21 @@ import { useActionState, useState } from "react";
 
 import { frameClass } from "@/components/card-utils";
 import { StockNotice } from "@/components/stock-notice";
-import { type CardStock, stockWarning } from "@/lib/card-stock";
+import { type CardStock, freeRepeats, spareCopies, stockWarning } from "@/lib/card-stock";
 import { BigCard } from "@/components/cards";
 import { Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
-import { btnGhost, btnGold, field } from "@/components/ui-classes";
-import { cardCodeError, cardInfo, isSpecialCode, normalizeCardCode } from "@/lib/collections";
+import { RepeatChip, RepeatRow } from "@/components/repeat-chip";
+import { btnGhost, btnGold, btnOutline, field } from "@/components/ui-classes";
+import {
+  cardCodeError,
+  cardInfo,
+  cardSortIndex,
+  isSpecialCode,
+  normalizeCardCode,
+} from "@/lib/collections";
 import { paths } from "@/lib/paths";
 
-import { publishAction } from "@/app/(app)/c/[slug]/actions";
+import { publishAction, publishAllRepeatsAction } from "@/app/(app)/c/[slug]/actions";
 
 const MAX_COPIES = 10;
 
@@ -31,7 +38,20 @@ export function PublishForm({
   const input = useCodeInput(slug, initialCode);
   const keypad = useKeypad();
   const [copies, setCopies] = useState(1);
-  const [state, action, pending] = useActionState(publishAction.bind(null, slug), {});
+  const [oneState, action, onePending] = useActionState(publishAction.bind(null, slug), {});
+  const [allState, allAction, allPending] = useActionState(
+    publishAllRepeatsAction.bind(null, slug),
+    {},
+  );
+  const pending = onePending || allPending;
+  const state = allState.error ? allState : oneState;
+
+  // Your repeats in album order: the copies not on the table yet can be published.
+  const repeats = Object.entries(stock)
+    .filter(([, s]) => spareCopies(s) > 0)
+    .map(([c, s]) => ({ code: c, free: freeRepeats(s.copies, s), listed: s.listed }))
+    .sort((a, b) => cardSortIndex(slug, a.code) - cardSortIndex(slug, b.code));
+  const unlisted = repeats.reduce((n, r) => n + Math.min(MAX_COPIES, r.free), 0);
 
   const code = normalizeCardCode(input.value);
   const valid = input.value !== "" && cardCodeError(slug, input.value) === null;
@@ -99,6 +119,58 @@ export function PublishForm({
             <X className="size-[22px]" strokeWidth={2.4} />
           </Link>
         </div>
+
+        {repeats.length > 0 && (
+          <section aria-labelledby="publish-repeats" className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="publish-repeats" className="text-sm font-extrabold">
+                Tus repetidas
+              </h2>
+              <span className="text-xs text-muted-ink">Pulsa una para publicarla</span>
+            </div>
+            <RepeatRow className="lg:-mx-7 lg:px-7">
+              {repeats.map((r) => (
+                <RepeatChip
+                  key={r.code}
+                  code={r.code}
+                  count={r.free}
+                  note={r.listed > 0 ? (r.free === 0 ? "en la mesa" : `${r.listed} en mesa`) : undefined}
+                  selected={valid && code === r.code}
+                  disabled={r.free === 0}
+                  onClick={() => {
+                    input.set(r.code);
+                    setCopies(1);
+                  }}
+                  label={
+                    r.free === 0
+                      ? `El ${r.code}: ya tienes todas sus repetidas en la mesa`
+                      : `Publicar el ${r.code}, te quedan ${r.free} repetidas sin publicar${r.listed > 0 ? `, ${r.listed} en la mesa` : ""}`
+                  }
+                />
+              ))}
+            </RepeatRow>
+            {unlisted > 0 && (
+              <div className="flex flex-col gap-1">
+                <button
+                  type="submit"
+                  formAction={allAction}
+                  formNoValidate
+                  disabled={pending}
+                  className={cn(btnOutline, "h-11 text-[15px]")}
+                >
+                  {allPending
+                    ? "Publicando…"
+                    : unlisted === 1
+                      ? "Publicar la que no está en la mesa"
+                      : `Publicar las ${unlisted} que no están en la mesa`}
+                </button>
+                <p className="text-xs leading-snug text-muted-ink">
+                  Una carta por copia. Se queda siempre una de cada en tu álbum.
+                </p>
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="publish-code" className="text-[15px] font-bold">

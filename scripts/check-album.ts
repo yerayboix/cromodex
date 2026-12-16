@@ -3,7 +3,7 @@
  * Run: npm run local:check. Uses Ana, Marcos and Laura from the local seed
  * and clears their albums first; never touches the cloud project.
  */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { getDb } from "../src/db";
 import { albumEntries, collections, listings, negotiations, profiles, trades } from "../src/db/schema";
@@ -21,6 +21,7 @@ import {
   cancelTrade,
   makeOffer,
   previewAccept,
+  publishAllRepeats,
   publishListings,
   setTradeExchanged,
 } from "../src/server/trading";
@@ -322,6 +323,48 @@ async function main() {
   const lo2 = await offer(m175.id, laura, ["130"]);
   await acceptOffer(marcos, lo1.id);
   ok("without an album your other offers giving the card are cancelled", (await negStatus(lo2.id)) === "cancelled");
+
+  // --- publishing every repeat that is not on the table
+  const pubCodes = ["160", "161", "162"];
+  await db
+    .update(listings)
+    .set({ status: "withdrawn" })
+    .where(
+      and(
+        eq(listings.ownerId, marcos),
+        eq(listings.status, "active"),
+        inArray(listings.cardCode, pubCodes),
+      ),
+    );
+  await setCopies(marcos, col.id, slug, "160", 3);
+  await setCopies(marcos, col.id, slug, "161", 2);
+  await setCopies(marcos, col.id, slug, "162", 1);
+  await publish(marcos, "161");
+  const activeOf = async () =>
+    (
+      await db
+        .select({ code: listings.cardCode })
+        .from(listings)
+        .where(
+          and(
+            eq(listings.ownerId, marcos),
+            eq(listings.status, "active"),
+            inArray(listings.cardCode, pubCodes),
+          ),
+        )
+    ).map((l) => l.code);
+  const beforeAll = await activeOf();
+  const madeAll = await publishAllRepeats({ userId: marcos, collectionId: col.id });
+  const afterAll = await activeOf();
+  const n = (codes: string[], c: string) => codes.filter((x) => x === c).length;
+  ok(
+    "publish all puts every unlisted repeat on the table",
+    n(afterAll, "160") === 2 && n(afterAll, "161") === 1 && n(afterAll, "162") === 0,
+    `before ${beforeAll.join(",")} · after ${afterAll.join(",")} · made ${madeAll}`,
+  );
+  await rejects("publish all with nothing left is refused", () =>
+    publishAllRepeats({ userId: marcos, collectionId: col.id }),
+  );
 
   console.log(failures === 0 ? "\nAll album checks passed." : `\n${failures} album check(s) failed.`);
   process.exit(failures === 0 ? 0 : 1);

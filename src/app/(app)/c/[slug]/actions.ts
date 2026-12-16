@@ -16,6 +16,7 @@ import {
   counterOffer,
   makeOffer,
   makeSeparateOffers,
+  publishAllRepeats,
   publishListings,
   rejectOffer,
   setTradeExchanged,
@@ -66,6 +67,16 @@ export async function publishAction(
       code: String(formData.get("code") ?? ""),
       copies: Number(formData.get("copies") ?? 1),
     }),
+  );
+  if (failed) return failed;
+  redirect(paths.board(slug));
+}
+
+/** Every repeat that is not on the table yet, one card per copy. */
+export async function publishAllRepeatsAction(slug: string): Promise<ActionState> {
+  const [user, collection] = await Promise.all([getCurrentUser(), getCollection(slug)]);
+  const failed = await attempt(() =>
+    publishAllRepeats({ userId: user.id, collectionId: collection.id }),
   );
   if (failed) return failed;
   redirect(paths.board(slug));
