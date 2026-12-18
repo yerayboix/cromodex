@@ -26,9 +26,12 @@ export function ExchangeToggle({
   give,
   receive,
   onTable = false,
+  compact = false,
   setExchanged,
   cancel,
 }: {
+  /** One short line, for the trade cards in Mis tratos. */
+  compact?: boolean;
   status: Status;
   /** Who marked the hand-over ("tú", "Marcos"), when it is marked. */
   markedBy: string | null;
@@ -62,9 +65,58 @@ export function ExchangeToggle({
   const ink = onTable ? "text-parchment" : "text-ink";
   const titleId = `cancel-${give.join("-")}-${receive.join("-")}`;
 
+  const by = (who: string | null) => (who === "tú" ? "por ti" : who ? `por ${who}` : "");
+
   return (
-    <div className="flex flex-col items-start gap-1">
-      {status === "cancelled" ? (
+    <div className={cn("flex flex-col gap-1", !compact && "items-start")}>
+      {compact ? (
+        // One quiet line for a card: the state on the left, the action on the right.
+        <div className="flex min-h-8 items-center justify-between gap-2 text-[13px]">
+          {status === "cancelled" ? (
+            <span className={muted}>
+              <span className="font-extrabold">Cancelado</span> {by(cancelledBy)}
+            </span>
+          ) : status === "exchanged" ? (
+            <>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Check aria-hidden="true" className="size-4 shrink-0 text-ok" strokeWidth={3} />
+                <span className="truncate">
+                  <span className="font-extrabold text-ok">Entregado</span>{" "}
+                  <span className={muted}>{!pending && by(markedBy)}</span>
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => run("pending", () => setExchanged(false))}
+                disabled={pending}
+                className={cn("-mr-1.5 h-8 shrink-0 px-1.5 text-xs font-semibold underline underline-offset-2 disabled:opacity-60", muted)}
+              >
+                Deshacer
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => run("exchanged", () => setExchanged(true))}
+                disabled={pending}
+                className="flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[13px] font-extrabold text-parchment transition-transform active:scale-[0.96] disabled:opacity-60"
+              >
+                <Check aria-hidden="true" className="size-3.5" strokeWidth={3.2} />
+                Marcar entregado
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                disabled={pending}
+                className={cn("-mr-1.5 h-8 shrink-0 px-1.5 text-xs font-semibold hover:text-danger disabled:opacity-60", muted)}
+              >
+                Cancelar trato
+              </button>
+            </>
+          )}
+        </div>
+      ) : status === "cancelled" ? (
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="rounded-full bg-line px-2.5 py-1 text-[13px] font-extrabold text-ink">
             Cancelado

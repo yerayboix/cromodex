@@ -190,9 +190,10 @@ function ClosedCard({
           <TradeSide label={status === "cancelled" ? "Ibas a dar" : "Das"} codes={gave} />
         </span>
       </Link>
-      <div className="mt-auto border-t border-line/70 pt-2.5">
+      <div className="mt-auto border-t border-line/60 pt-2">
         <ExchangeToggle
           {...sides}
+          compact
           setExchanged={setTradeExchangedAction.bind(null, t.id)}
           cancel={cancelTradeAction.bind(null, t.id)}
         />
