@@ -4,7 +4,14 @@ import { cn } from "cn";
 import { Check, Plus, Puzzle } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 
+import {
+  type BoardFilter,
+  parseBoardFilter,
+  rememberBoardFilter,
+  useRememberedBoardFilter,
+} from "@/components/board-filter";
 import {
   bodyClass,
   faceLook,
@@ -19,8 +26,6 @@ import { btnGold } from "@/components/ui-classes";
 import { cardInfo } from "@/lib/collections";
 import { paths } from "@/lib/paths";
 import type { BoardCard } from "@/server/queries";
-
-type BoardFilter = "missing" | "chrome" | "sets";
 
 /**
  * The cards on the table. Reads the filter (?filter=missing) and the open
@@ -45,9 +50,14 @@ export function BoardGrid({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const onBoard = pathname === paths.board(slug);
-  const param = onBoard ? searchParams.get("filter") : null;
-  const filter: BoardFilter | null =
-    param === "missing" || param === "chrome" || param === "sets" ? param : null;
+  // On the board the URL decides; with a card open, the last board filter
+  // stays (so "Me faltan" survives opening cards and making offers).
+  const urlFilter = parseBoardFilter(searchParams.get("filter"));
+  const remembered = useRememberedBoardFilter(slug);
+  const filter: BoardFilter | null = onBoard ? urlFilter : remembered;
+  useEffect(() => {
+    if (onBoard) rememberBoardFilter(slug, urlFilter);
+  }, [onBoard, slug, urlFilter]);
   const missing = filter === "missing";
   const selectedId = /\/cards\/([^/]+)/.exec(pathname)?.[1];
   // When a panel or dialog is open it carries the page heading.

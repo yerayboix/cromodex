@@ -49,7 +49,7 @@ async function CardDetail({ params }: { params: PageProps<"/c/[slug]/cards/[id]"
 
   if (listing.status !== "active") {
     return (
-      <CardPanel head={<div className="flex"><BackToBoard href={paths.board(slug)} /></div>}>
+      <CardPanel head={<div className="flex"><BackToBoard slug={slug} /></div>}>
         <h1 className="font-display text-xl">Carta {listing.code}</h1>
         <p className="text-[15px] leading-normal text-muted-ink">
           {listing.status === "traded"
@@ -82,7 +82,7 @@ async function CardDetail({ params }: { params: PageProps<"/c/[slug]/cards/[id]"
       head={
         <>
           <div className="flex items-center justify-between pr-1.5 lg:pr-0">
-            <BackToBoard href={paths.board(slug)} />
+            <BackToBoard slug={slug} />
             {isMine && (
               <WithdrawListing
                 slug={slug}

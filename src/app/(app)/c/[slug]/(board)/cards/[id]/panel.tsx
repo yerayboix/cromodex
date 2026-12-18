@@ -1,4 +1,4 @@
-import { ChevronLeft, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 
 /*
@@ -25,27 +25,7 @@ export function CardPanel({
   );
 }
 
-/** "‹ Mesa" on phones, a close cross on desktop. */
-export function BackToBoard({ href }: { href: string }) {
-  return (
-    <>
-      <Link
-        href={href}
-        className="flex h-11 items-center gap-1 pr-3 pl-2 text-base font-bold lg:hidden"
-      >
-        <ChevronLeft className="size-[22px]" strokeWidth={2.4} />
-        Mesa
-      </Link>
-      <Link
-        href={href}
-        aria-label="Cerrar y volver a la mesa"
-        className="-ml-2.5 hidden size-10 items-center justify-center lg:flex"
-      >
-        <X className="size-[22px]" strokeWidth={2.4} />
-      </Link>
-    </>
-  );
-}
+export { BackToBoard } from "@/components/board-filter";
 
 /** Close button of a composer, with the composer title. */
 export function ComposerTitle({ href, children }: { href: string; children: React.ReactNode }) {
