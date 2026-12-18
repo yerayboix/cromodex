@@ -119,9 +119,9 @@ async function MyTradesContent({
                 : `${toHandOver.length === 1 ? "Falta 1 entrega" : `Faltan ${toHandOver.length} entregas`}. Tu álbum se actualiza cuando marcáis las cartas como entregadas; vale con que lo marque uno de los dos.`}
             </p>
           </div>
-          <ul className="grid gap-1.5 lg:grid-cols-2 lg:gap-2.5">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] lg:gap-3">
             {[...toHandOver, ...handedOver, ...cancelled].map((t) => (
-              <ClosedRow key={t.id} slug={slug} trade={t} />
+              <ClosedCard key={t.id} slug={slug} trade={t} albumCodes={albumCodes} />
             ))}
           </ul>
         </section>
@@ -130,40 +130,73 @@ async function MyTradesContent({
   );
 }
 
-function ClosedRow({ slug, trade: t }: { slug: string; trade: TradeView }) {
+/**
+ * An accepted trade as a card, like the open offers: who with, what you
+ * receive and give side by side, then where the hand-over stands. Album
+ * marks only while the cards are still on their way (after that they are
+ * in your album anyway).
+ */
+function ClosedCard({
+  slug,
+  trade: t,
+  albumCodes,
+}: {
+  slug: string;
+  trade: TradeView;
+  albumCodes: string[] | null;
+}) {
   const sides = tradeSides(t);
-  const { give: gave, receive: got } = sides;
+  const { give: gave, receive: got, status } = sides;
   return (
     <li
       className={cn(
-        "flex flex-col gap-2.5 rounded-xl border px-3 py-2.5 text-ink lg:px-3.5 lg:py-3",
-        sides.status === "cancelled"
+        "flex h-full flex-col gap-2.5 rounded-[14px] border px-3.5 py-3 text-ink",
+        status === "cancelled"
           ? "border-dashed border-field bg-panel-2/70"
-          : sides.status === "exchanged"
+          : status === "exchanged"
             ? "border-line bg-panel-2"
             : "border-line bg-parchment",
       )}
     >
       <Link
         href={paths.trade(slug, t.id)}
-        className={cn("flex items-center gap-3", sides.status === "cancelled" && "opacity-60")}
+        aria-label={`Trato con ${sides.otherName}: ${status === "cancelled" ? "ibas a dar" : "das"} ${joinCodes(gave)} y ${status === "cancelled" ? "a recibir" : "recibes"} ${joinCodes(got)}`}
+        className={cn(
+          "flex flex-col gap-2.5 transition-transform active:scale-[0.98]",
+          status === "cancelled" && "opacity-60",
+        )}
       >
-        <MiniCard code={got[0]} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[15px] font-extrabold">Con {sides.otherName}</span>
-          <span className="truncate text-[13px] text-muted-ink">
-            {sides.status === "cancelled"
-              ? `Ibas a dar ${joinCodes(gave)} por ${joinCodes(got)}`
-              : `Das ${joinCodes(gave)}, recibes ${joinCodes(got)}${sides.status === "pending" ? " (en camino)" : ""}`}
+        <span className="flex items-start justify-between gap-2">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[15px] leading-tight font-extrabold">Con {sides.otherName}</span>
+            <span className="text-xs text-muted-ink">
+              Cerrado {sinceLabel(t.acceptedAt)}
+              {status === "pending" && ", cartas en camino"}
+            </span>
           </span>
+          <ChevronRight
+            aria-hidden="true"
+            className="mt-0.5 size-[18px] shrink-0 text-muted-ink"
+            strokeWidth={2.4}
+          />
         </span>
-        <ChevronRight className="size-[18px] shrink-0 text-muted-ink" strokeWidth={2.4} />
+        <span aria-hidden="true" className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <TradeSide
+            label={status === "cancelled" ? "Ibas a recibir" : "Recibes"}
+            codes={got}
+            albumCodes={status === "pending" ? albumCodes : null}
+          />
+          <SwapIcon className="mt-4 size-5 text-muted-ink" />
+          <TradeSide label={status === "cancelled" ? "Ibas a dar" : "Das"} codes={gave} />
+        </span>
       </Link>
-      <ExchangeToggle
-        {...sides}
-        setExchanged={setTradeExchangedAction.bind(null, t.id)}
-        cancel={cancelTradeAction.bind(null, t.id)}
-      />
+      <div className="mt-auto border-t border-line/70 pt-2.5">
+        <ExchangeToggle
+          {...sides}
+          setExchanged={setTradeExchangedAction.bind(null, t.id)}
+          cancel={cancelTradeAction.bind(null, t.id)}
+        />
+      </div>
     </li>
   );
 }
