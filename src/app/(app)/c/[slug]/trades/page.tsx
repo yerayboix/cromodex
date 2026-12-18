@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { albumStatus, joinCodes } from "@/components/card-utils";
 import { MiniCard } from "@/components/cards";
 import { ExpiryTag } from "@/components/expiry-tag";
+import { SwapIcon } from "@/components/icons";
 import { SectionPage, SectionSkeleton } from "@/components/section-page";
 import { TradeWindowNotice } from "@/components/trade-window-notice";
 import { getCurrentUser } from "@/lib/auth";
@@ -74,26 +75,34 @@ async function MyTradesContent({
 
   return (
     <div className="flex flex-col gap-6 lg:gap-9 motion-safe:animate-[fade-up_180ms_ease-out_backwards]">
-      <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-3 lg:items-start lg:gap-6">
+      <div className="flex flex-col gap-5 lg:gap-8">
         <Group title={`Te toca responder (${myTurn.length})`} highlight>
           {myTurn.map((t) => (
-            <Row key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
+            <OfferCard key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
           ))}
         </Group>
         <Group title={`Esperando respuesta (${waiting.length})`}>
           {waiting.map((t) => (
-            <Row key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
+            <OfferCard key={t.negotiationId} slug={slug} item={t} albumCodes={albumCodes} />
           ))}
         </Group>
-        <Group title={`Tus cartas sin ofertas (${idleListings.length})`}>
+        <Group title={`Tus cartas sin ofertas (${idleListings.length})`} compact>
           {idleListings.map((l) => (
-            <RowLink
-              key={l.listingId}
-              href={paths.card(slug, l.listingId)}
-              code={l.code}
-              title={`Tu carta ${l.code}`}
-              detail={`En la mesa desde ${sinceLabel(l.createdAt)}`}
-            />
+            <li key={l.listingId}>
+              <Link
+                href={paths.card(slug, l.listingId)}
+                aria-label={`Tu carta ${l.code}, en la mesa desde ${sinceLabel(l.createdAt)}`}
+                className="flex h-full items-center gap-2.5 rounded-xl border border-line bg-parchment px-2.5 py-2 text-ink transition-transform active:scale-[0.97]"
+              >
+                <MiniCard code={l.code} size="sm" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-extrabold">Tu {l.code}</span>
+                  <span className="text-xs leading-tight text-muted-ink">
+                    Desde {sinceLabel(l.createdAt)}
+                  </span>
+                </span>
+              </Link>
+            </li>
           ))}
         </Group>
       </div>
@@ -159,13 +168,16 @@ function ClosedRow({ slug, trade: t }: { slug: string; trade: TradeView }) {
   );
 }
 
+/** A titled grid: offer cards, or small tiles when `compact`. */
 function Group({
   title,
   highlight = false,
+  compact = false,
   children,
 }: {
   title: string;
   highlight?: boolean;
+  compact?: boolean;
   children: React.ReactNode[];
 }) {
   return (
@@ -179,7 +191,16 @@ function Group({
         {title}
       </h2>
       {children.length > 0 ? (
-        <ul className="flex flex-col gap-1.5 lg:gap-2">{children}</ul>
+        <ul
+          className={cn(
+            "grid gap-2 lg:gap-3",
+            compact
+              ? "grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]"
+              : "grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]",
+          )}
+        >
+          {children}
+        </ul>
       ) : (
         <p className="px-0.5 text-[13px] text-muted-table/80">Nada por aquí.</p>
       )}
@@ -187,7 +208,11 @@ function Group({
   );
 }
 
-function Row({
+/**
+ * One open offer as a small trade: what you receive (marked against your
+ * album) and what you give, side by side, like on the card page.
+ */
+function OfferCard({
   slug,
   item: t,
   albumCodes,
@@ -196,71 +221,85 @@ function Row({
   item: MyTradeItem;
   albumCodes: string[] | null;
 }) {
-  const cards = joinCodes(t.cards);
-  const title =
-    t.role === "owner" ? `Oferta ${t.alias} por tu ${t.code}` : `Tu oferta por un ${t.code}`;
-  let detail =
-    t.role === "owner"
-      ? t.lastBy === "offerer"
-        ? `Te da ${cards}`
-        : `Le pediste ${cards}`
-      : t.lastBy === "owner"
-        ? `Te piden ${cards}`
-        : `Ofreces ${cards}`;
-  // As the owner you receive the proposal's cards: say how many are new.
-  if (t.role === "owner" && albumCodes) {
-    const missing = new Set(t.cards.filter((c) => !albumCodes.includes(c))).size;
-    detail += missing === 0 ? ". Ya las tienes" : `. ${missing === 1 ? "1 te falta" : `${missing} te faltan`}`;
-  }
-  return (
-    <RowLink
-      href={paths.card(slug, t.listingId)}
-      code={t.code}
-      title={title}
-      detail={detail}
-      expiresAt={t.expiresAt}
-      turn={t.myTurn}
-      // As the offerer you would receive the listed card.
-      inAlbum={t.role === "offerer" ? albumStatus(albumCodes, t.code) : null}
-    />
-  );
-}
-
-function RowLink({
-  href,
-  code,
-  title,
-  detail,
-  turn = false,
-  inAlbum = null,
-  expiresAt,
-}: {
-  href: string;
-  code: string;
-  title: string;
-  detail: string;
-  turn?: boolean;
-  inAlbum?: boolean | null;
-  /** Open offers: when they expire without an answer. */
-  expiresAt?: Date;
-}) {
+  const asOwner = t.role === "owner";
+  const receive = asOwner ? t.cards : [t.code];
+  const give = asOwner ? [t.code] : t.cards;
+  const title = asOwner ? `Oferta ${t.alias} por tu ${t.code}` : `Tu oferta por el ${t.code}`;
+  // Who made the proposal on the table right now.
+  const lead = asOwner
+    ? t.lastBy === "offerer"
+      ? "Te ofrecen"
+      : "Le has pedido"
+    : t.lastBy === "owner"
+      ? "Te piden"
+      : "Ofreces";
+  const missing = albumCodes ? new Set(receive.filter((c) => !albumCodes.includes(c))).size : null;
+  const albumNote =
+    missing === null ? null : missing === 0 ? "Ya las tienes" : missing === 1 ? "1 te falta" : `${missing} te faltan`;
   return (
     <li>
       <Link
-        href={href}
+        href={paths.card(slug, t.listingId)}
+        aria-label={`${title}. ${lead} ${joinCodes(asOwner ? receive : give)}${albumNote ? `. ${albumNote}` : ""}`}
         className={cn(
-          "flex items-center gap-3 rounded-xl px-3 py-2.5 text-ink lg:px-3.5 lg:py-3",
-          turn ? "border-2 border-turn bg-panel" : "border border-line bg-parchment",
+          "flex h-full flex-col gap-2.5 rounded-[14px] px-3.5 py-3 text-ink transition-transform active:scale-[0.98]",
+          t.myTurn ? "border-2 border-turn bg-panel" : "border border-line bg-parchment",
         )}
       >
-        <MiniCard code={code} inAlbum={inAlbum} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[15px] font-extrabold">{title}</span>
-          <span className="truncate text-[13px] text-muted-ink">{detail}</span>
-          {expiresAt && <ExpiryTag expiresAt={expiresAt} className="mt-0.5" />}
+        <span className="flex items-start justify-between gap-2">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[15px] leading-tight font-extrabold">{title}</span>
+            <span className="text-xs text-muted-ink">{lead}</span>
+          </span>
+          {t.myTurn ? (
+            <span className="shrink-0 rounded-full bg-turn px-2.5 py-1 text-xs font-extrabold text-white">
+              Te toca
+            </span>
+          ) : (
+            <ChevronRight aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-muted-ink" strokeWidth={2.4} />
+          )}
         </span>
-        <ChevronRight className="size-[18px] shrink-0 text-muted-ink" strokeWidth={2.4} />
+        <span aria-hidden="true" className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <TradeSide label="Recibes" codes={receive} albumCodes={albumCodes} />
+          <SwapIcon className="mt-4 size-5 text-muted-ink" />
+          <TradeSide label="Das" codes={give} />
+        </span>
+        <span className="flex items-center justify-between gap-2">
+          <ExpiryTag expiresAt={t.expiresAt} />
+          {albumNote && (
+            <span
+              className={cn(
+                "text-xs font-bold",
+                missing ? "text-ok" : "text-muted-ink",
+              )}
+            >
+              {albumNote}
+            </span>
+          )}
+        </span>
       </Link>
     </li>
+  );
+}
+
+function TradeSide({
+  label,
+  codes,
+  albumCodes = null,
+}: {
+  label: string;
+  codes: string[];
+  /** Marks the cards against your album (only for what you receive). */
+  albumCodes?: string[] | null;
+}) {
+  return (
+    <span className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-[11px] font-bold text-muted-ink">{label}</span>
+      <span className="flex flex-wrap gap-1.5 pt-1.5">
+        {codes.map((c, i) => (
+          <MiniCard key={`${c}-${i}`} code={c} inAlbum={albumStatus(albumCodes, c)} />
+        ))}
+      </span>
+    </span>
   );
 }
