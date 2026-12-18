@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { albumStatus, joinCodes } from "@/components/card-utils";
 import { MiniCard } from "@/components/cards";
+import { CollapsibleGrid } from "@/components/collapsible-grid";
 import { ExpiryTag } from "@/components/expiry-tag";
 import { SwapIcon } from "@/components/icons";
 import { SectionPage, SectionSkeleton } from "@/components/section-page";
@@ -119,11 +120,16 @@ async function MyTradesContent({
                 : `${toHandOver.length === 1 ? "Falta 1 entrega" : `Faltan ${toHandOver.length} entregas`}. Tu álbum se actualiza cuando marcáis las cartas como entregadas; vale con que lo marque uno de los dos.`}
             </p>
           </div>
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] lg:gap-3">
+          {/* Hand-overs to do always show; the rest wait behind a button. */}
+          <CollapsibleGrid
+            className={CARD_GRID}
+            minVisible={toHandOver.length}
+            noun={{ one: "trato", many: "tratos" }}
+          >
             {[...toHandOver, ...handedOver, ...cancelled].map((t) => (
               <ClosedCard key={t.id} slug={slug} trade={t} albumCodes={albumCodes} />
             ))}
-          </ul>
+          </CollapsibleGrid>
         </section>
       )}
     </div>
@@ -224,23 +230,22 @@ function Group({
       >
         {title}
       </h2>
-      {children.length > 0 ? (
-        <ul
-          className={cn(
-            "grid gap-2 lg:gap-3",
-            compact
-              ? "grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]"
-              : "grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]",
-          )}
-        >
-          {children}
-        </ul>
-      ) : (
+      {children.length === 0 ? (
         <p className="px-0.5 text-[13px] text-muted-table/80">Nada por aquí.</p>
+      ) : compact ? (
+        // Many small tiles: one row, the rest behind a button.
+        <CollapsibleGrid className={TILE_GRID} noun={{ one: "carta", many: "cartas" }}>
+          {children}
+        </CollapsibleGrid>
+      ) : (
+        <ul className={CARD_GRID}>{children}</ul>
       )}
     </section>
   );
 }
+
+const CARD_GRID = "grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] lg:gap-3";
+const TILE_GRID = "grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] lg:gap-3";
 
 /**
  * One open offer as a small trade: what you receive (marked against your
