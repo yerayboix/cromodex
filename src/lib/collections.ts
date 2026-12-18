@@ -32,6 +32,32 @@ export type CardSet = { codes: readonly string[]; cols: number; name?: string };
  */
 export type CardLook = "gold" | "silver";
 
+/**
+ * A named kind of card (an insert, a parallel, a chase card), with its own
+ * look and board label. Collections that list kinds use them instead of
+ * the plain "special"/"cromada" rules for those codes.
+ */
+export type CardKind = {
+  /** Full name (UI copy), e.g. "Paralela Crystal Shard". */
+  name: string;
+  /** Board pill (UI copy), e.g. "Crystal". */
+  short: string;
+  look: CardLook;
+  codes: readonly string[];
+};
+
+/** A group of the album, in album order (the first one has no heading). */
+export type AlbumSection = { title: string; codes: readonly string[] };
+
+/** A letter key of the code keypad, e.g. F for specials. */
+export type CodePrefix = {
+  key: string;
+  /** Accessible name, e.g. "Paralela Crystal Shard". */
+  label: string;
+  /** Word under the letter when the keypad has several, e.g. "Crystal". */
+  short?: string;
+};
+
 type CollectionConfig = {
   name: string;
   shortName: string;
@@ -53,7 +79,33 @@ type CollectionConfig = {
    * (publishing, offering, countering) is always open.
    */
   tradeWindow?: TradeWindow;
+  /** Named kinds of card; their codes count as shiny ("chrome"). */
+  kinds?: readonly CardKind[];
+  /** Album groups. Default: regular cards, then "Especiales". */
+  albumSections?: readonly AlbumSection[];
+  /** Letter keys of the keypad. Default: F (specials). */
+  prefixes?: readonly CodePrefix[];
+  /** A special code for "por ejemplo 15 o …" hints. Default per hint. */
+  exampleSpecial?: string;
+  /** Name of the shiny cards' board filter. Default "Cromadas". */
+  shinyLabel?: string;
 };
+
+// One Piece — Great Age of Pirates (Panini trading cards).
+const GAOP_BASE = range("", 1, 250);
+/** Chase foil: pink rows of the checklist, plus Elbaph and Island cards. */
+const GAOP_CHASE_FOIL = [
+  ...["1", "11", "15", "23", "34", "42", "54", "63", "70", "74", "78", "80", "90", "106", "120", "127"],
+  ...range("", 167, 200),
+];
+/** Chase rainbow: Devil Fruit, Straw Hat and Wanted Poster cards. */
+const GAOP_CHASE_RAINBOW = range("", 201, 250);
+/** Base cards 1–166 that are not chase cards have two parallels each. */
+const GAOP_PARALLEL_BASE = range("", 1, 166).filter((c) => !GAOP_CHASE_FOIL.includes(c));
+const GAOP_CRYSTAL = GAOP_PARALLEL_BASE.map((c) => `C${c}`);
+const GAOP_RAINBOW = GAOP_PARALLEL_BASE.map((c) => `R${c}`);
+const GAOP_GOLD = range("G", 1, 25);
+const GAOP_BLACK = range("B", 1, 5);
 
 export const COLLECTIONS = {
   "rumbo-a-egghead": {
@@ -87,6 +139,42 @@ export const COLLECTIONS = {
       { codes: ["41", "42"], cols: 2 },
       { codes: ["72", "73"], cols: 2 },
     ],
+  },
+  "great-age-of-pirates": {
+    name: "One Piece — Great Age of Pirates",
+    shortName: "Great Age of Pirates",
+    blurb: "One Piece, Panini. 250 cartas, insertos y paralelas.",
+    theme: "one-piece",
+    // Album order: base 1–250, inserts, then the two parallel sets.
+    codes: [...GAOP_BASE, ...GAOP_GOLD, ...GAOP_BLACK, ...GAOP_CRYSTAL, ...GAOP_RAINBOW],
+    codeHelp:
+      "Del 1 al 250, insertos G1–G25 y B1–B5, o paralelas C (Crystal Shard) y R (Rainbow Spoke) del 1 al 166.",
+    specialStyle: "sun",
+    chrome: [],
+    sets: [],
+    // No trade window: trades can be accepted any day.
+    kinds: [
+      { name: "Chase foil", short: "Foil", look: "silver", codes: GAOP_CHASE_FOIL },
+      { name: "Chase rainbow", short: "Chase", look: "silver", codes: GAOP_CHASE_RAINBOW },
+      { name: "Inserto Gold", short: "Gold", look: "gold", codes: GAOP_GOLD },
+      { name: "Inserto Black", short: "Black", look: "gold", codes: GAOP_BLACK },
+      { name: "Paralela Crystal Shard", short: "Crystal", look: "silver", codes: GAOP_CRYSTAL },
+      { name: "Paralela Rainbow Spoke", short: "Rainbow", look: "silver", codes: GAOP_RAINBOW },
+    ],
+    albumSections: [
+      { title: "Cartas", codes: GAOP_BASE },
+      { title: "Insertos", codes: [...GAOP_GOLD, ...GAOP_BLACK] },
+      { title: "Paralelas Crystal Shard", codes: GAOP_CRYSTAL },
+      { title: "Paralelas Rainbow Spoke", codes: GAOP_RAINBOW },
+    ],
+    prefixes: [
+      { key: "G", label: "Inserto Gold", short: "Gold" },
+      { key: "B", label: "Inserto Black", short: "Black" },
+      { key: "C", label: "Paralela Crystal Shard", short: "Crystal" },
+      { key: "R", label: "Paralela Rainbow Spoke", short: "Rainbow" },
+    ],
+    exampleSpecial: "C12",
+    shinyLabel: "Especiales",
   },
 } as const satisfies Record<string, CollectionConfig>;
 
@@ -158,6 +246,8 @@ export type CardInfo = {
   chrome: boolean;
   piece: SetPiece | null;
   look: CardLook | null;
+  /** Its named kind, in collections that list kinds. */
+  kind: { name: string; short: string } | null;
 };
 
 const cardInfos = new Map<string, Map<string, CardInfo>>(
@@ -178,16 +268,27 @@ const cardInfos = new Map<string, Map<string, CardInfo>>(
         }),
       );
     }
+    const kinds = new Map<string, CardKind>();
+    for (const kind of config.kinds ?? []) for (const code of kind.codes) kinds.set(code, kind);
     const infos = new Map(
       config.codes.map((code): [string, CardInfo] => {
         const special = isSpecialCode(code);
+        const piece = pieces.get(code) ?? null;
+        const kind = kinds.get(code);
+        // A named kind decides the look, and counts as shiny for filters.
+        if (kind) {
+          return [
+            code,
+            { special, chrome: true, piece, look: kind.look, kind: { name: kind.name, short: kind.short } },
+          ];
+        }
         const isChrome = chrome.has(code);
         const look = special
           ? (config.specialLook ?? "gold")
           : isChrome
             ? (config.chromeLook ?? "silver")
             : null;
-        return [code, { special, chrome: isChrome, piece: pieces.get(code) ?? null, look }];
+        return [code, { special, chrome: isChrome, piece, look, kind: null }];
       }),
     );
     return [slug, infos];
@@ -203,8 +304,48 @@ export function cardInfo(slug: string, code: string): CardInfo {
       chrome: false,
       piece: null,
       look: special ? "gold" : null,
+      kind: null,
     }
   );
+}
+
+const DEFAULT_PREFIXES: readonly CodePrefix[] = [{ key: "F", label: "Especial F" }];
+
+/** Letter keys of the code keypad for a collection. */
+export function codePrefixes(slug: string): readonly CodePrefix[] {
+  const config: CollectionConfig | undefined = getCollectionConfig(slug);
+  return config?.prefixes ?? DEFAULT_PREFIXES;
+}
+
+/** A special code for hints ("por ejemplo 15 o F3"); `fallback` by default. */
+export function exampleSpecial(slug: string, fallback: string): string {
+  const config: CollectionConfig | undefined = getCollectionConfig(slug);
+  return config?.exampleSpecial ?? fallback;
+}
+
+/** Name of the shiny cards (board filter, album count). */
+export function shinyLabel(slug: string): string {
+  const config: CollectionConfig | undefined = getCollectionConfig(slug);
+  return config?.shinyLabel ?? "Cromadas";
+}
+
+/**
+ * The album groups among `visible` codes, in album order, empty ones left
+ * out. Default: regular cards, then "Especiales" (codes with a letter).
+ */
+export function albumSections(
+  slug: string,
+  visible: readonly string[],
+): { title: string; codes: string[] }[] {
+  const config: CollectionConfig | undefined = getCollectionConfig(slug);
+  const sections = config?.albumSections ?? [
+    { title: "Cartas", codes: visible.filter((c) => !isSpecialCode(c)) },
+    { title: "Especiales", codes: visible.filter(isSpecialCode) },
+  ];
+  const shown = new Set(visible);
+  return sections
+    .map((s) => ({ title: s.title, codes: s.codes.filter((c) => shown.has(c)) }))
+    .filter((s) => s.codes.length > 0);
 }
 
 /** The sets of a collection, in album order. */

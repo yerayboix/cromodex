@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
 
 import { field } from "@/components/ui-classes";
-import { cardCodeError, normalizeCardCode } from "@/lib/collections";
+import { cardCodeError, codePrefixes, exampleSpecial, normalizeCardCode } from "@/lib/collections";
 
 /*
  * Typing card codes. On desktop the physical keyboard is used; on phones
@@ -33,6 +33,9 @@ export function useCodeInput(slug: string, initial = "") {
   // Counts rejected codes, so the field can shake every time.
   const [rejections, setRejections] = useState(0);
   return {
+    slug,
+    /** Letter keys of this collection's keypad (F, or G/B/C/R…). */
+    prefixes: codePrefixes(slug),
     value,
     error,
     rejections,
@@ -67,7 +70,7 @@ export function CodeField({
   input,
   onAdd,
   keypad,
-  placeholder = "Código, por ejemplo 15 o F3",
+  placeholder,
   help,
   name,
 }: {
@@ -114,7 +117,7 @@ export function CodeField({
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          placeholder={placeholder}
+          placeholder={placeholder ?? `Código, por ejemplo 15 o ${exampleSpecial(input.slug, "F3")}`}
           aria-invalid={input.error ? true : undefined}
           aria-describedby={input.error || help ? msgId : undefined}
           className={cn(
@@ -155,13 +158,41 @@ export function Keypad({
   /** Show the "Añadir" key (lists of cards); a single code needs none. */
   withAdd?: boolean;
 }) {
+  const prefixes = input.prefixes;
+  const letters = new Set(prefixes.map((p) => p.key));
   const press = (key: string) => {
-    if (key === "F") {
-      if (!input.value.startsWith("F")) input.set(`F${input.value}`);
+    if (letters.has(key)) {
+      // A letter goes in front, replacing another one (F7, or G7 → C7).
+      if (!input.value.startsWith(key)) input.set(`${key}${input.value.replace(/^[A-Z]+/, "")}`);
       return;
     }
     input.set(input.value + key);
   };
+  // One letter (F) fits in the digit grid; several get a row of their own.
+  const single = prefixes.length === 1 ? prefixes[0] : null;
+  const letterRow =
+    single === null ? (
+      <div role="group" aria-label="Tipo de carta" className="grid grid-cols-4 gap-1.5">
+        {prefixes.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            aria-label={p.label}
+            aria-pressed={input.value.startsWith(p.key)}
+            onClick={() => press(p.key)}
+            className={cn(
+              "flex h-[42px] flex-col items-center justify-center rounded-[9px] border-2 leading-none text-ink",
+              input.value.startsWith(p.key)
+                ? "border-ink bg-ink text-parchment"
+                : "border-transparent [background:linear-gradient(var(--theme-panel),var(--theme-panel))_padding-box,var(--theme-frame-special)_border-box]",
+            )}
+          >
+            <span className="font-display text-lg">{p.key}</span>
+            <span className="text-[9px] font-bold">{p.short ?? p.label}</span>
+          </button>
+        ))}
+      </div>
+    ) : null;
   const digit =
     "flex items-center justify-center rounded-[9px] border border-[#dccba6] bg-panel font-display text-xl text-ink active:bg-panel-2";
   const special =
@@ -169,30 +200,44 @@ export function Keypad({
   const erase =
     "flex items-center justify-center rounded-[9px] border-[1.5px] border-field font-body text-sm font-bold text-ink";
 
+  const singleKey = single && (
+    <button type="button" aria-label={single.label} onClick={() => press(single.key)} className={special}>
+      {single.key}
+    </button>
+  );
+  // With a row of letters, the keypad is that row over the digits.
+  const withLetters = (grid: React.ReactNode) =>
+    letterRow ? (
+      <div className="flex flex-col gap-1.5 lg:hidden">
+        {letterRow}
+        {grid}
+      </div>
+    ) : (
+      grid
+    );
+
   if (!withAdd) {
-    return (
+    return withLetters(
       <div role="group" aria-label="Teclado de códigos" className="grid auto-rows-[42px] grid-cols-6 gap-1.5 lg:hidden">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((d) => (
           <button key={d} type="button" onClick={() => press(d)} className={digit}>
             {d}
           </button>
         ))}
-        <button type="button" aria-label="Especial F" onClick={() => press("F")} className={special}>
-          F
-        </button>
+        {singleKey}
         <button
           type="button"
           aria-label="Borrar último carácter"
           onClick={() => input.set(input.value.slice(0, -1))}
-          className={erase}
+          className={cn(erase, !single && "col-span-2")}
         >
           Borrar
         </button>
-      </div>
+      </div>,
     );
   }
 
-  return (
+  return withLetters(
     <div role="group" aria-label="Teclado de códigos" className="grid auto-rows-[46px] grid-cols-4 gap-[7px] lg:hidden">
       {["1", "2", "3"].map((d) => (
         <button key={d} type="button" onClick={() => press(d)} className={digit}>
@@ -225,12 +270,10 @@ export function Keypad({
           {d}
         </button>
       ))}
-      <button type="button" aria-label="Especial F" onClick={() => press("F")} className={special}>
-        F
-      </button>
+      {singleKey || <span aria-hidden="true" />}
       <button type="button" onClick={() => press("0")} className={digit}>
         0
       </button>
-    </div>
+    </div>,
   );
 }

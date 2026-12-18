@@ -289,6 +289,28 @@ async function main() {
   const SATURDAY = new Date("2026-12-05T11:00:00Z");
   const tradeId = await acceptOffer(ana, n5.id, SATURDAY);
   ok("accepting works inside the window", typeof tradeId === "string");
+
+  // --- a second collection (Great Age of Pirates) without a trade window
+  const gaop = "great-age-of-pirates";
+  const [gcol] = await db.select().from(collections).where(eq(collections.slug, gaop));
+  ok("the new collection exists", gcol !== undefined);
+  await publishListings({ userId: laura, collectionId: gcol.id, slug: gaop, code: "c12", copies: 1 });
+  const gl = (await db.select().from(listings).where(eq(listings.collectionId, gcol.id)))
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  ok("a parallel code is normalized and published", gl?.cardCode === "C12", gl?.cardCode);
+  await rejects("an Egghead special does not exist in the new collection", () =>
+    publishListings({ userId: laura, collectionId: gcol.id, slug: gaop, code: "F3", copies: 1 }),
+  );
+  await rejects("a chase card has no parallel", () =>
+    publishListings({ userId: laura, collectionId: gcol.id, slug: gaop, code: "C1", copies: 1 }),
+  );
+  await rejects("a new-collection code does not exist in Egghead", () =>
+    publishListings({ userId: laura, collectionId: col.id, slug, code: "G3", copies: 1 }),
+  );
+  await makeOffer({ userId: ana, slug: gaop, listingId: gl.id, cards: ["G3", "250"] });
+  const gn = await openNeg(gl.id, ana);
+  const gTrade = await acceptOffer(laura, gn.id, WEEKDAY);
+  ok("the new collection accepts trades on a weekday", typeof gTrade === "string");
   process.env.NEXT_PUBLIC_TRADE_WINDOW = "off";
 
   console.log(failures === 0 ? "\nAll checks passed" : `\n${failures} check(s) failed`);

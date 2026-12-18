@@ -21,10 +21,11 @@ import { Modal, SheetHandle } from "@/components/modal";
 import { btnGold, btnOutline, btnPrimary } from "@/components/ui-classes";
 import {
   type CardSet,
+  albumSections,
   cardInfo,
   collectionSets,
-  isSpecialCode,
   setName,
+  shinyLabel,
 } from "@/lib/collections";
 import { type CardStock, NO_STOCK, freeRepeats } from "@/lib/card-stock";
 import { paths } from "@/lib/paths";
@@ -102,8 +103,7 @@ export function Album({
     if (filter === "committed") return (stock[c]?.committed ?? 0) > 0;
     return true;
   });
-  const regular = visible.filter((c) => !isSpecialCode(c));
-  const specials = visible.filter(isSpecialCode);
+  const sections = albumSections(slug, visible);
 
   const chromeCodes = codes.filter((c) => cardInfo(slug, c).chrome);
   const chromeOwned = chromeCodes.filter((c) => copies[c]).length;
@@ -175,7 +175,7 @@ export function Album({
                     aria-hidden="true"
                     className={cn("size-3 rounded-[3px]", frameClass(cardInfo(slug, chromeCodes[0])))}
                   />
-                  Cromadas {chromeOwned} de {chromeCodes.length}
+                  {shinyLabel(slug)} {chromeOwned} de {chromeCodes.length}
                 </span>
               )}
               {sets.length > 0 && (
@@ -236,16 +236,18 @@ export function Album({
           </p>
         ) : (
           <>
-            {regular.length > 0 && (
-              <SlotGrid slug={slug} label="Cartas" codes={regular} copies={copies} onOpen={setOpenCode} />
-            )}
-            {specials.length > 0 && (
-              <section aria-labelledby="album-specials" className="flex flex-col gap-2.5">
-                <h2 id="album-specials" className="px-0.5 font-display text-lg lg:text-[21px]">
-                  Especiales
-                </h2>
-                <SlotGrid slug={slug} label="Especiales" codes={specials} copies={copies} onOpen={setOpenCode} />
-              </section>
+            {sections.map((s, i) =>
+              // The plain cards first, without a heading; then each group.
+              i === 0 && s.title === "Cartas" ? (
+                <SlotGrid key={s.title} slug={slug} label={s.title} codes={s.codes} copies={copies} onOpen={setOpenCode} />
+              ) : (
+                <section key={s.title} aria-labelledby={`album-section-${i}`} className="flex flex-col gap-2.5">
+                  <h2 id={`album-section-${i}`} className="px-0.5 font-display text-lg lg:text-[21px]">
+                    {s.title}
+                  </h2>
+                  <SlotGrid slug={slug} label={s.title} codes={s.codes} copies={copies} onOpen={setOpenCode} />
+                </section>
+              ),
             )}
           </>
         )}
@@ -574,7 +576,7 @@ function CardSheet({
                 info.look === "gold" ? "text-[#8a5a10]" : "text-[#4d5a64]",
               )}
             >
-              Cromada
+              {info.kind ? info.kind.name : "Cromada"}
             </p>
           )}
           {info.piece && (

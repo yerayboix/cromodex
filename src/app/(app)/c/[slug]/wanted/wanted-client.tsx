@@ -5,7 +5,7 @@ import { useActionState, useTransition } from "react";
 
 import { HandCard } from "@/components/cards";
 import { CodeField, Keypad, useCodeInput, useKeypad } from "@/components/code-entry";
-import { cardCodeError } from "@/lib/collections";
+import { cardCodeError, exampleSpecial } from "@/lib/collections";
 
 import type { ActionState } from "../actions";
 
@@ -86,7 +86,7 @@ export function WantedForm({
         label="Añadir a tu lista"
         input={input}
         keypad={keypad}
-        placeholder="Código, por ejemplo 77 o F3"
+        placeholder={`Código, por ejemplo 77 o ${exampleSpecial(input.slug, "F3")}`}
         onAdd={() => (document.getElementById("wanted-submit") as HTMLButtonElement | null)?.click()}
       />
       <div className="flex flex-col gap-2 lg:hidden">

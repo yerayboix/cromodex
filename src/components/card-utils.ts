@@ -105,8 +105,11 @@ export function ghostClass(info: CardInfo) {
 /** Words describing a card's kind, for labels and screen readers (UI copy). */
 export function kindWords(info: CardInfo): string[] {
   const words: string[] = [];
-  if (info.special) words.push("especial");
-  if (info.chrome) words.push("cromada");
+  if (info.kind) words.push(info.kind.name.toLowerCase());
+  else {
+    if (info.special) words.push("especial");
+    if (info.chrome) words.push("cromada");
+  }
   if (info.piece) words.push(`pieza ${info.piece.index} de ${info.piece.size}`);
   return words;
 }

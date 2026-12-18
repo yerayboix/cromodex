@@ -23,7 +23,7 @@ import {
 } from "@/components/card-utils";
 import { TradeWindowNotice } from "@/components/trade-window-notice";
 import { btnGold } from "@/components/ui-classes";
-import { cardInfo } from "@/lib/collections";
+import { cardInfo, shinyLabel } from "@/lib/collections";
 import { paths } from "@/lib/paths";
 import type { BoardCard } from "@/server/queries";
 
@@ -103,7 +103,7 @@ export function BoardGrid({
             </FilterLink>
             {(hasChrome || filter === "chrome") && (
               <FilterLink href={paths.boardFilter(slug, "chrome")} active={filter === "chrome"}>
-                Cromadas
+                {shinyLabel(slug)}
               </FilterLink>
             )}
             {(hasSets || filter === "sets") && (
@@ -122,7 +122,7 @@ export function BoardGrid({
         <div className="flex flex-col items-start gap-3 py-10">
           <p className="max-w-md text-[15px] leading-normal text-muted-table">
             {filter === "chrome"
-              ? "Ahora mismo no hay ninguna cromada en la mesa."
+              ? `Ahora mismo no hay ${shinyLabel(slug) === "Cromadas" ? "ninguna cromada" : "ninguna carta especial"} en la mesa.`
               : filter === "sets"
                 ? "Ahora mismo no hay ninguna pieza de un conjunto en la mesa."
                 : album
@@ -211,7 +211,10 @@ function CardTile({
   const label = offersLabel(card);
   const info = cardInfo(slug, card.code);
   const picture = faceLook(info, "bg-card-blank", "bg-panel-2");
-  const kind = [info.chrome ? "Cromada" : null, info.piece ? `${info.piece.index}/${info.piece.size}` : null]
+  const kind = [
+    info.kind ? info.kind.short : info.chrome ? "Cromada" : null,
+    info.piece ? `${info.piece.index}/${info.piece.size}` : null,
+  ]
     .filter(Boolean)
     .join(" ");
   const aria = [

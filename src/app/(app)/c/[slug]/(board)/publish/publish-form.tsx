@@ -16,6 +16,7 @@ import {
   cardCodeError,
   cardInfo,
   cardSortIndex,
+  exampleSpecial,
   isSpecialCode,
   normalizeCardCode,
 } from "@/lib/collections";
@@ -186,7 +187,7 @@ export function PublishForm({
             autoCapitalize="characters"
             spellCheck={false}
             required
-            placeholder="Por ejemplo 45 o F7"
+            placeholder={`Por ejemplo 45 o ${exampleSpecial(slug, "F7")}`}
             aria-invalid={problem ? true : undefined}
             aria-describedby="publish-code-help"
             className={cn(
@@ -205,7 +206,7 @@ export function PublishForm({
           >
             {problem ??
               (valid
-                ? `${isSpecialCode(code) ? "Especial" : "Carta"} ${code}. Existe en esta colección.`
+                ? `${cardInfo(slug, code).kind?.name ?? (isSpecialCode(code) ? "Especial" : "Carta")} ${code}. Existe en esta colección.`
                 : "Escribe el código que aparece en el cromo.")}
           </p>
         </div>
