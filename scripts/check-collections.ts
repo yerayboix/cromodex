@@ -53,26 +53,24 @@ ok("normalizing is unchanged", normalizeCardCode(" f07 ") === "F7" && normalizeC
 // --- Great Age of Pirates
 const gaop = "great-age-of-pirates";
 const codes = COLLECTIONS[gaop].codes;
-ok("GAoP has 250 + 30 inserts + 300 parallels", codes.length === 580, String(codes.length));
+ok("GAoP has the 250 album cards", codes.length === 250, String(codes.length));
 ok("GAoP codes are unique", new Set(codes).size === codes.length);
-ok("GAoP 250 and G25 and B5 exist", ["250", "G25", "B5"].every((c) => isValidCardCode(gaop, c)));
-ok("GAoP 251, G26, B6 and F3 do not", ["251", "G26", "B6", "F3"].every((c) => !isValidCardCode(gaop, c)));
-ok("GAoP parallels C12 and R166 exist", isValidCardCode(gaop, "C12") && isValidCardCode(gaop, "R166"));
-ok("GAoP chase cards have no parallels", !isValidCardCode(gaop, "C1") && !isValidCardCode(gaop, "R120"));
-ok("GAoP has no parallels past 166", !isValidCardCode(gaop, "C167"));
+ok("GAoP 1 and 250 exist", isValidCardCode(gaop, "1") && isValidCardCode(gaop, "250"));
+ok(
+  "GAoP has no inserts, parallels or F specials",
+  ["251", "G3", "B2", "C12", "R12", "F3"].every((c) => !isValidCardCode(gaop, c)),
+);
 ok("GAoP 12 is a plain card", cardInfo(gaop, "12").look === null);
 ok("GAoP 1 is chase foil", cardInfo(gaop, "1").kind?.name === "Chase foil");
 ok("GAoP 201 is chase rainbow", cardInfo(gaop, "201").kind?.short === "Chase");
-ok("GAoP G3 is a gold insert", cardInfo(gaop, "G3").look === "gold" && cardInfo(gaop, "G3").kind?.short === "Gold");
-ok("GAoP C12 is a silver Crystal parallel", cardInfo(gaop, "C12").look === "silver" && cardInfo(gaop, "C12").kind?.short === "Crystal");
-ok("GAoP keypad has G, B, C and R", codePrefixes(gaop).map((p) => p.key).join("") === "GBCR");
+ok("GAoP keypad has no letter keys", codePrefixes(gaop).length === 0);
 const gSections = albumSections(gaop, codes);
 ok(
-  "GAoP album has four groups",
-  gSections.map((s) => s.codes.length).join(",") === "250,30,150,150",
+  "GAoP album is one group of 250",
+  gSections.length === 1 && gSections[0].codes.length === 250,
   gSections.map((s) => `${s.title}:${s.codes.length}`).join(", "),
 );
-ok("GAoP explains its codes", cardCodeError(gaop, "F3")?.includes("G1–G25") === true);
+ok("GAoP explains its codes", cardCodeError(gaop, "C12") === "El C12 no existe. Del 1 al 250.");
 
 console.log(failures === 0 ? "\nAll collection checks passed." : `\n${failures} collection check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

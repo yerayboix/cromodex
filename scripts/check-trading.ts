@@ -294,20 +294,20 @@ async function main() {
   const gaop = "great-age-of-pirates";
   const [gcol] = await db.select().from(collections).where(eq(collections.slug, gaop));
   ok("the new collection exists", gcol !== undefined);
-  await publishListings({ userId: laura, collectionId: gcol.id, slug: gaop, code: "c12", copies: 1 });
+  await publishListings({ userId: laura, collectionId: gcol.id, slug: gaop, code: "0201", copies: 1 });
   const gl = (await db.select().from(listings).where(eq(listings.collectionId, gcol.id)))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-  ok("a parallel code is normalized and published", gl?.cardCode === "C12", gl?.cardCode);
+  ok("a new-collection code is normalized and published", gl?.cardCode === "201", gl?.cardCode);
   await rejects("an Egghead special does not exist in the new collection", () =>
     publishListings({ userId: laura, collectionId: gcol.id, slug: gaop, code: "F3", copies: 1 }),
   );
-  await rejects("a chase card has no parallel", () =>
-    publishListings({ userId: laura, collectionId: gcol.id, slug: gaop, code: "C1", copies: 1 }),
+  await rejects("inserts and parallels are not in the new collection", () =>
+    publishListings({ userId: laura, collectionId: gcol.id, slug: gaop, code: "C12", copies: 1 }),
   );
   await rejects("a new-collection code does not exist in Egghead", () =>
-    publishListings({ userId: laura, collectionId: col.id, slug, code: "G3", copies: 1 }),
+    publishListings({ userId: laura, collectionId: col.id, slug, code: "250", copies: 1 }),
   );
-  await makeOffer({ userId: ana, slug: gaop, listingId: gl.id, cards: ["G3", "250"] });
+  await makeOffer({ userId: ana, slug: gaop, listingId: gl.id, cards: ["12", "250"] });
   const gn = await openNeg(gl.id, ana);
   const gTrade = await acceptOffer(laura, gn.id, WEEKDAY);
   ok("the new collection accepts trades on a weekday", typeof gTrade === "string");

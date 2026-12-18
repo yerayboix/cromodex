@@ -171,7 +171,7 @@ export function Keypad({
   // One letter (F) fits in the digit grid; several get a row of their own.
   const single = prefixes.length === 1 ? prefixes[0] : null;
   const letterRow =
-    single === null ? (
+    prefixes.length > 1 ? (
       <div role="group" aria-label="Tipo de carta" className="grid grid-cols-4 gap-1.5">
         {prefixes.map((p) => (
           <button

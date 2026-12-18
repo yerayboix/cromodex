@@ -100,12 +100,6 @@ const GAOP_CHASE_FOIL = [
 ];
 /** Chase rainbow: Devil Fruit, Straw Hat and Wanted Poster cards. */
 const GAOP_CHASE_RAINBOW = range("", 201, 250);
-/** Base cards 1–166 that are not chase cards have two parallels each. */
-const GAOP_PARALLEL_BASE = range("", 1, 166).filter((c) => !GAOP_CHASE_FOIL.includes(c));
-const GAOP_CRYSTAL = GAOP_PARALLEL_BASE.map((c) => `C${c}`);
-const GAOP_RAINBOW = GAOP_PARALLEL_BASE.map((c) => `R${c}`);
-const GAOP_GOLD = range("G", 1, 25);
-const GAOP_BLACK = range("B", 1, 5);
 
 export const COLLECTIONS = {
   "rumbo-a-egghead": {
@@ -143,12 +137,12 @@ export const COLLECTIONS = {
   "great-age-of-pirates": {
     name: "One Piece — Great Age of Pirates",
     shortName: "Great Age of Pirates",
-    blurb: "One Piece, Panini. 250 cartas, insertos y paralelas.",
+    blurb: "One Piece, Panini. 250 cartas.",
     theme: "one-piece",
-    // Album order: base 1–250, inserts, then the two parallel sets.
-    codes: [...GAOP_BASE, ...GAOP_GOLD, ...GAOP_BLACK, ...GAOP_CRYSTAL, ...GAOP_RAINBOW],
-    codeHelp:
-      "Del 1 al 250, insertos G1–G25 y B1–B5, o paralelas C (Crystal Shard) y R (Rainbow Spoke) del 1 al 166.",
+    // Only the album itself: 1–250. Inserts (G, B) and parallels are not
+    // part of the collection and are left out.
+    codes: GAOP_BASE,
+    codeHelp: "Del 1 al 250.",
     specialStyle: "sun",
     chrome: [],
     sets: [],
@@ -156,24 +150,10 @@ export const COLLECTIONS = {
     kinds: [
       { name: "Chase foil", short: "Foil", look: "silver", codes: GAOP_CHASE_FOIL },
       { name: "Chase rainbow", short: "Chase", look: "silver", codes: GAOP_CHASE_RAINBOW },
-      { name: "Inserto Gold", short: "Gold", look: "gold", codes: GAOP_GOLD },
-      { name: "Inserto Black", short: "Black", look: "gold", codes: GAOP_BLACK },
-      { name: "Paralela Crystal Shard", short: "Crystal", look: "silver", codes: GAOP_CRYSTAL },
-      { name: "Paralela Rainbow Spoke", short: "Rainbow", look: "silver", codes: GAOP_RAINBOW },
     ],
-    albumSections: [
-      { title: "Cartas", codes: GAOP_BASE },
-      { title: "Insertos", codes: [...GAOP_GOLD, ...GAOP_BLACK] },
-      { title: "Paralelas Crystal Shard", codes: GAOP_CRYSTAL },
-      { title: "Paralelas Rainbow Spoke", codes: GAOP_RAINBOW },
-    ],
-    prefixes: [
-      { key: "G", label: "Inserto Gold", short: "Gold" },
-      { key: "B", label: "Inserto Black", short: "Black" },
-      { key: "C", label: "Paralela Crystal Shard", short: "Crystal" },
-      { key: "R", label: "Paralela Rainbow Spoke", short: "Rainbow" },
-    ],
-    exampleSpecial: "C12",
+    // Only numbers: no letter keys on the keypad.
+    prefixes: [],
+    exampleSpecial: "201",
     shinyLabel: "Especiales",
   },
 } as const satisfies Record<string, CollectionConfig>;
